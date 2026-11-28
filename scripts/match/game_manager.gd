@@ -205,21 +205,21 @@ func _end_match(winner: PowerFighter) -> void:
 	match_ended.emit(winner)
 	_match_time.stop()
 
-func get_lives(power_fighter: PowerFighter) -> int:
-	return _lives_manager.get_lives(power_fighter)
+func get_lives(person: Person) -> int:
+	return _lives_manager.get_lives(person)
 
 # Funciones | Handlers para `MatchLives`
-func _on_lives_changed(power_fighter: PowerFighter, lives: int) -> void:
-	lives_changed.emit(power_fighter, lives)
+func _on_lives_changed(person: Person, lives: int) -> void:
+	lives_changed.emit(person, lives)
 	
 	# Usando `CameraFollow` shake de muerte.
 	_camera_follow.shake(shake_duration_ms)
 
-func _on_eliminated(power_fighter: PowerFighter) -> void:
-	power_fighter_eliminated.emit(power_fighter)
-	_camera_follow.remove_focus(power_fighter)
+func _on_eliminated(person: Person) -> void:
+	power_fighter_eliminated.emit(person)
+	_camera_follow.remove_focus(person)
 
-func _on_death_resolved(remaining: Array[PowerFighter]) -> void:
+func _on_death_resolved(remaining: Array[Person]) -> void:
 	if _match_over or remaining.size() > 1:
 		return
 	_end_match(get_winner())
