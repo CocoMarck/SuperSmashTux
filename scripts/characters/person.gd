@@ -65,6 +65,9 @@ var _air_jump_time :float = 0
 var _air_jump_duration :float = 0.5833
 var _current_air_jump_anim :String = "air_jump"
 
+# Propiedades privadas | Saltos | Como se elevo en eje y
+var _rising_without_jumping: bool = false
+
 # Propiedades privadas | Aceleración horizontal
 var _ground_acceleration: float = 40.0
 var _air_acceleration: float = 40.0
@@ -584,6 +587,7 @@ func _move(delta: float, signals: VerticalForceSignals) -> MoveSignals:
 	if _first_jump_frame:
 		_target_velocity.y = jump_impulse
 		_clean_heavy_hitstun_state() # Cancelar heavy hitstun si es que hay.
+		_rising_without_jumping = false
 		if signals.air_count > 0:
 			_set_jumps_to_max()
 		else:
@@ -629,7 +633,7 @@ func _get_move_states(signals: MoveSignals) -> MoveStates:
 	var jumping: bool = _air_jump_time > 0
 	var rising: bool = signals.velocity.y > 0
 	if rising:
-		jumping = _jump_count > 0
+		jumping = not _rising_without_jumping
 	
 	var falling = not (jumping or rising) and not signals.on_floor
 
@@ -796,6 +800,9 @@ func _set_damage_move(damage:int, direction:Vector3) -> void:
 	_knockback_direction = direction
 	_hitstun_time = _get_hitstun_time(damage)
 	_knockback_decay_time = 0.0
+
+	# Elevandose sin saltar, sino por knockback. (Si es demaciado pequeño el valor ni se elevara, pero esta bien dejarlo así).
+	_rising_without_jumping = _knockback_direction.y > 0
 
 	# Heavy hitstun. Cuando entra.
 	_clean_heavy_hitstun_state()

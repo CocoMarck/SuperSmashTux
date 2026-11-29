@@ -79,7 +79,7 @@
 
 #### Lógica de `Person` / `Fighter` (`2026-11-28`, commit `97e41da`)
 - `Fighter._collect_controller_input()` **LISTO**: la capa de combate ya copia `attack`, `grab` y `shield` del `MoveInput` además de los 6 flags base; `PowerFighter` remata `power_attack` para completar los 10 (`2026-11-28`).
-- Animación de salto y rising **LISTO**: se eliminó `_allow_jump_anim`; `states.jumping` se calcula con `_air_jump_time`/`_jump_count` y `states.rising` con velocidad vertical positiva, y `_move_anim()` carga el tiempo de anim en `_first_jump_frame`. Corrige el bug visual del rising (`2026-11-28`).
+- Animación de salto y rising **LISTO**: se eliminó `_allow_jump_anim`; `states.jumping` arranca con `_air_jump_time` y, mientras `velocity.y > 0`, lo decide `not _rising_without_jumping`. Ese flag se prende con knockback hacia arriba y se limpia al saltar de verdad, así que el ascenso por golpe usa `air_rising` sin disfrazarse de salto; el ataque saltarín de `PowerFighter` quedó validado (`2026-11-28`).
 - Respawn y reenganche de movimiento **LISTO**: `respawn()` reactiva `_horizontal_move` y `_allow_jump`; hard landing, hitstun y get-up de heavy hitstun vuelven a activar `_horizontal_move`, y el hitstun marca `_first_frame_on_floor` (`2026-11-28`).
 - Heavy hitstun y ataques aéreos **LISTO (parcial)**: `_process_stun()` ya no hace `return` justo después de `_apply_heavy_hitstun()`, para no cortar la evaluación siguiente de stun/escudo y la cancelación en aire; queda validar ese flujo (`2026-11-28`).
 
