@@ -70,6 +70,21 @@
 
 ### LISTO
 
+#### Vidas y slots sobre `Person` (`2026-11-28`, commits `e714c23` y `97e41da`)
+- `LivesManager` **LISTO**: administra `Person` en vez de `PowerFighter`: señales, diccionarios, `track()`/`get_lives()` y el respawn trabajan con `Person`, para futuros modos de juego (`2026-11-28`, `e714c23`).
+- `PersonConfigurer` **LISTO**: reemplaza a `PowerFighterConfigurer`; instancia el prefab base, aplica las configs por capa, asigna el controller y devuelve un `Person` ya armado (`2026-11-28`, `97e41da`).
+- `PersonData` / `PersonSlots` **LISTO**: reemplazan a `PowerFighterData` / `PowerFighterSlots`; el dato de un slot lleva `config_id`, `control`, `type`, `lives` e ids, y `person_slots` lo guarda por slot (`2026-11-28`, `97e41da`).
+- `PersonType` por slot **LISTO**: `GlobalUtils` suma `PERSON`, `FIGHTER` y `POWER_FIGHTER`; el tipo viaja en `PersonData` y decide qué capa construye el configurer desde un prefab único, sin duplicar controllers ni escenas (`2026-11-28`, `97e41da`). Detalle en [nota-person-type-por-slot.md](arquitectura/nota-person-type-por-slot.md).
+- `SpawnPoint` y `GameManager` **LISTO (parcial)**: el spawn devuelve `Person` y el manager pasa `config_id`, `type`, `control` e ids de cada slot; siguen deudas de naming y winner (`2026-11-28`, `97e41da`).
+
+#### Lógica de `Person` / `Fighter` (`2026-11-28`, commit `97e41da`)
+- `Fighter._collect_controller_input()` **LISTO**: la capa de combate ya copia `attack`, `grab` y `shield` del `MoveInput` además de los 6 flags base; `PowerFighter` remata `power_attack` para completar los 10 (`2026-11-28`).
+- Animación de salto y rising **LISTO**: se eliminó `_allow_jump_anim`; `states.jumping` se calcula con `_air_jump_time`/`_jump_count` y `states.rising` con velocidad vertical positiva, y `_move_anim()` carga el tiempo de anim en `_first_jump_frame`. Corrige el bug visual del rising (`2026-11-28`).
+- Respawn y reenganche de movimiento **LISTO**: `respawn()` reactiva `_horizontal_move` y `_allow_jump`; hard landing, hitstun y get-up de heavy hitstun vuelven a activar `_horizontal_move`, y el hitstun marca `_first_frame_on_floor` (`2026-11-28`).
+- Heavy hitstun y ataques aéreos **LISTO (parcial)**: `_process_stun()` ya no hace `return` justo después de `_apply_heavy_hitstun()`, para no cortar la evaluación siguiente de stun/escudo y la cancelación en aire; queda validar ese flujo (`2026-11-28`).
+
+> Nota de naming (`2026-11-28`): las entradas fechadas antes del 28 conservan `PowerFighterSlots`, `PowerFighterData` y `PowerFighterConfigurer` como historia; quedan superadas por la migración a `Person`.
+
 #### Modularización de `GameManager`
 - Vidas, tiempo de partida y conteo inicial como módulos separados: `LivesManager`, `MatchTime` y `MatchCountdown` (`2026-11-08`).
 - `PowerFighterSlots` (usa `PowerFighterData`) define quién pelea, sus vidas y su tipo; reemplaza `MatchSlots` (`2026-11-09`).
@@ -132,10 +147,19 @@
 ### FALTA / en progreso
 
 #### `2026-11`
+
+- `GameManager` **FALTA**: naming y winner aún en `PowerFighter` (`get_winner()`, señales, `_determine_the_winner()` y métodos `_spawn_all_power_fighters()` / `_set_power_fighters_frozen()`), aunque ya trabaje con `Dictionary[int, Person]` (`2026-11-28`).
+- `FightHUD` **FALTA**: sigue filtrando `PowerFighter` al descubrir/registrar peleadores y leyendo `damage_percentage` / `get_shield_ratio()`, así que un slot `PERSON` o `FIGHTER` no se muestra bien (`2026-11-28`).
+- `PersonType.FIGHTER` **FALTA**: el configurer sabe construirlo, pero no hay productor real; la UI emite `POWER_FIGHTER` y el debug solo usa `PERSON`/`POWER_FIGHTER` (`2026-11-28`).
+- `PersonConfigurer` **KNOWN ISSUE**: `set_script()` para `PERSON`/`FIGHTER` desde el prefab de `PowerFighter` recrea el `script_instance` y puede reiniciar los `@export` de SFX; verificar audio y exportados después del cambio de capa (`2026-11-28`).
+- `Person` / `Fighter` **KNOWN ISSUE**: conviven pares de first frame (`_first_frame_on_floor` vs `_first_frame_on_foot`, y `_first_attack_frame` vs `_first_frame_of_spawned_hitbox`); decidir si se consolidan o se documentan como contrato (`2026-11-28`).
+- `Person._process_stun()` **KNOWN ISSUE**: confirmar que el flujo sin el `return` inmediato tras `_apply_heavy_hitstun()` siga siendo el deseado al mover hooks (`2026-11-28`).
+- `GravityBody3D.set_collision_shape()` **FALTA**: quedó sin llamadas; definir si se usa para colisiones por capa o si se elimina (`2026-11-28`).
+
 - `GameManager` **FALTA**: módulo de velocidad de juego (cámara lenta, freeze al golpe killer).
 - `GameManager` **FALTA**: módulo del HUD de partida.
 
-- `GameManager` **FALTA**: tratar `Person` (el papá) en vez de `PowerFighter`, para crecer a más modos de juego.
+- `GameManager` **FALTA**: tratar `Person` (el papá) en vez de `PowerFighter`, para crecer a más modos de juego. Parcialmente superado por la migración a `Person` del `2026-11-28`; siguen el naming y el winner (`2026-11-28`).
 
 - SFX de movimiento **EN PROGRESO**: bandera `_first_jump_frame` (en `_move`) ya dispara el sonido de salto sin inferirlo de `last_force <= 0`; `_process_sound()` asigna `stream_*` y hace `play()`, pero sigue con `print` de placeholder. Falta decidir players fijos vs `AudioStreamLayerPlayer3D`. Ya hay 18 `.wav` y 5 randomizers; `whip_01/02/03.wav` son placeholders sin uso.
 

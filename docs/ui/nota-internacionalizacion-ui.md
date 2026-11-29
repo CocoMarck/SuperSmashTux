@@ -156,5 +156,5 @@ verificar que el juego arranque con `locale = "auto"`, `en` y `es`.
 
 - [nota-ui-responsiva.md](nota-ui-responsiva.md): anclas/containers, no escalado global.
 - [../changelog.md](../changelog.md): entrada `Internacionalización de UI`.
-- [../arquitectura/nota-power-fighter-configurer.md](../arquitectura/nota-power-fighter-configurer.md):
+- [../arquitectura/nota-person-configurer.md](../arquitectura/nota-person-configurer.md):
   de dónde sale `display_name`.

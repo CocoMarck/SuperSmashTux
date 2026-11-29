@@ -2,18 +2,19 @@
 
 > **Implementado** al 2026-11-16. `PlayerController` y `NpcController` ya funcionan en partida, la
 > limpieza menor está hecha y la prueba 1 player + 1 NPC pasó (ver [../ia/nota-ai-npc.md](../ia/nota-ai-npc.md)).
-> Verificado contra el working tree el 2026-11-16.
+> Verificado contra el working tree el 2026-11-16; matizado el 2026-11-28 contra HEAD `97e41da`.
 > Rutas: `scripts/controllers/person_controller_3d.gd`, `scripts/controllers/player_controller.gd`,
 > `scripts/controllers/npc_controller.gd`, `scripts/helpers/frame/move_input.gd`,
 > `scripts/helpers/frame/jump_signals.gd`, `scripts/characters/person.gd`,
-> `scripts/characters/power_fighter.gd`, `scripts/match/power_fighter_configurer.gd`,
+> `scripts/characters/power_fighter.gd`, `scripts/match/person_configurer.gd`,
 > `scripts/match/spawn_point.gd`, `scripts/match/lives_manager.gd`, `scripts/ui/fight_hud.gd`,
 > `prefabs/standard_power_fighter.tscn`.
 
 ## Resumen
 
 Antes, el rol de un peleador se decidía con `set_script` en `PowerFighterConfigurer.create()`
-(`player.gd` para `PLAYER`, `npc.gd` para `NPC`). Eso arrastraba dos problemas:
+(hoy `PersonConfigurer`; ver [nota-person-configurer.md](nota-person-configurer.md)), con `player.gd`
+para `PLAYER` y `npc.gd` para `NPC`. Eso arrastraba dos problemas:
 
 1. **`set_script` borra los `@export` de escena.** `Object::set_script` recrea el `script_instance`
    del nodo, así que cualquier valor exportado que traiga el prefab se reinicia a su default. Fue la
@@ -24,9 +25,12 @@ Antes, el rol de un peleador se decidía con `set_script` en `PowerFighterConfig
    exigía crear `PlayerX` y `NPCX` (ver
    [nota-escalabilidad-personajes.md](nota-escalabilidad-personajes.md), problema 4).
 
-La solución: el peleador es **una sola clase** (`PowerFighter`) y el rol vive en un **nodo hijo**
-`PersonController3D` que solo decide los inputs. Como ya no se usa `set_script`, los `@export` del
-prefab sobreviven y el prefab se configura sin pedos.
+La solución para el **rol**: el prefab es uno solo (`standard_power_fighter.tscn`, raíz
+`PowerFighter`) y el rol vive en un **nodo hijo** `PersonController3D` que solo decide los inputs.
+Como el rol ya no usa `set_script`, los `@export` del prefab sobreviven a ese paso. Ojo: `set_script`
+sí volvió, pero solo para elegir la **capa/capacidad** en `person_configurer.gd:43,72` (`Person` y
+`Fighter`; `POWER_FIGHTER` conserva el script del prefab). Ver
+[nota-person-type-por-slot.md](nota-person-type-por-slot.md).
 
 > Nota: el [problema 2 de escalabilidad](nota-escalabilidad-personajes.md) ya planteaba
 > "Player/NPC como controladores por composición". Esta nota aterriza el diseño y las decisiones.
@@ -36,9 +40,9 @@ prefab sobreviven y el prefab se configura sin pedos.
 
 | Problema | Antes | Con controller |
 |---|---|---|
-| `@export` del prefab | Se borran al `set_script` | Sobreviven (no hay `set_script`) |
+| `@export` del prefab | Se borran al `set_script` del rol | Sobreviven al cambio de rol (no hay `set_script` para rol); la capa sí usa `set_script` |
 | Rol de jugador/NPC | Herencia (`Player`/`NPC extends PowerFighter`) | Composición (nodo hijo) |
-| Personaje nuevo | Requiere `PlayerX` + `NPCX` | Un solo `PowerFighter` + controller reusado |
+| Personaje nuevo | Requiere `PlayerX` + `NPCX` | Un prefab + controller reusado; la capa la elige `PersonType` |
 | Rol no-humano (demo, replay, script) | No existe | Cualquier controller nuevo |
 
 ## Diseño
@@ -191,16 +195,20 @@ deja a `FrameMotionSignals` solo con sub-objetos, sin un bool suelto rompiendo e
 
 ## Decisiones tomadas
 
-- **Rol = composición, no herencia.** El peleador siempre es `PowerFighter`; el rol es un controller.
+- **Rol = composición, no herencia.** La decisión histórica fue que el peleador siempre era
+  `PowerFighter` y el rol un controller. Hoy el prefab sigue siendo `PowerFighter`, pero
+  `PersonData.type` permite entregar `Person` o `Fighter` desde ese mismo prefab
+  (`person_configurer.gd:43,72`); el rol, en cambio, sigue siendo siempre un controller.
 - **El controller solo decide inputs.** No decide si es `Person`/`Fighter`/`PowerFighter`; esas son
-  capas de capacidad y las decide el prefab.
+  capas de capacidad y las decide el `PersonType` del slot al armar la instancia, no el controller.
 - **El controller no accede al person.** Entrada `delta`/`frame`, salida `MoveInput` propio.
 - **El controller es `Node3D` y es hijo del peleador** (así su `Area3D` lo sigue).
 - **El NPC arma su propia `Area3D` de detección**, no la base `PersonController3D`.
 - **`player_id` vive en el `PlayerController`.** Implicó ajustar `spawn_point.gd`, `lives_manager.gd`
   y `fight_hud.gd`.
 - **`player.gd`, `player_legacy.gd` y `npc.gd` se borraron.** El rol vive solo en los controllers.
-- **El configurer usa el setter `controller` en vez de `set_script`.**
+- **El configurer usa el setter `controller` en vez de `set_script` para el rol.** La capa sí se
+  cambia con `set_script` en `person_configurer.gd:43,72`.
 - **La orilla viaja por el `frame`, en `MoveStates.hanging`.**
 
 ## Estado actual
@@ -213,7 +221,7 @@ deja a `FrameMotionSignals` solo con sub-objetos, sin un bool suelto rompiendo e
 | `NpcController` | **LISTO** (IA migrada; lee `frame.jump_signals` y `frame.move_states.hanging`) |
 | `JumpSignals` | **LISTO** (`count`/`max`/`impulse`/`fall_acceleration`, colgado de `FrameMotionSignals`) |
 | `Person.controller` + reenvío | **LISTO** (hooks viejos `_collect_input`/`_process_ai` borrados) |
-| `PowerFighterConfigurer` | **LISTO** (`PLAYER`/`NPC` con controller; sin `POWER_FIGHTER_SCRIPT`) |
+| `PersonConfigurer` | **LISTO** (`PLAYER`/`NPC` con controller; sin `POWER_FIGHTER_SCRIPT`; `set_script` solo para capa en `person_configurer.gd:43,72`) |
 | `SpawnPoint` / `LivesManager` / `FightHUD` | **LISTO** (`player_id` migrado) |
 | `standard_power_fighter.tscn` | **LISTO** (root con `script = power_fighter.gd`) |
 | Borrar `npc.gd` / `player_legacy.gd` | **LISTO** |
@@ -225,7 +233,7 @@ deja a `FrameMotionSignals` solo con sub-objetos, sin un bool suelto rompiendo e
 
 | Archivo | Cambio |
 |---|---|
-| `scripts/match/power_fighter_configurer.gd` | `PLAYER` -> `power_fighter.controller = PlayerController.new()`; `NPC` -> `NpcController.new()`; `NONE` -> `pass`. Sin `POWER_FIGHTER_SCRIPT` |
+| `scripts/match/person_configurer.gd` | `PLAYER` -> `person.controller = PlayerController.new()`; `NPC` -> `NpcController.new()`; `NONE` -> `pass`. Sin `POWER_FIGHTER_SCRIPT`. `set_script(Fighter)` / `set_script(Person)` solo para capa (`:43,72`) |
 | `scripts/match/spawn_point.gd` | `power_fighter.controller.player_id = player_id` |
 | `scripts/match/lives_manager.gd` | `power_fighter.controller is PlayerController` |
 | `scripts/ui/fight_hud.gd` | `power_fighter.controller is PlayerController` |
@@ -255,6 +263,7 @@ deja a `FrameMotionSignals` solo con sub-objetos, sin un bool suelto rompiendo e
 
 - [../ia/nota-ai-npc.md](../ia/nota-ai-npc.md): diseño de la IA y su migración (ya aplicada) a `NpcController`.
 - [nota-escalabilidad-personajes.md](nota-escalabilidad-personajes.md): problemas de escalar el roster.
-- [nota-power-fighter-configurer.md](nota-power-fighter-configurer.md): quién arma al peleador hoy.
+- [nota-person-configurer.md](nota-person-configurer.md): quién arma al peleador hoy.
+- [nota-person-type-por-slot.md](nota-person-type-por-slot.md): `PersonData.type` elige la capa desde el prefab único; el `set_script` de capacidad y su riesgo con los `@export`.
 - [arquitectura-personajes.md](arquitectura-personajes.md): jerarquía `Person` → `Fighter` → `PowerFighter`.
 - [../arte/audio.md](../arte/audio.md): caso que motivó el fix (los `@export` de SFX borrados).

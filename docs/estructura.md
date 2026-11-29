@@ -19,7 +19,7 @@ supersmashtux/
 │   ├── controllers/  # Controladores por composicion (nodo hijo de Person): PersonController3D -> PlayerController / NpcController
 │   ├── combat/       # Hitboxes (nodos): AreaGravity3D -> Hitbox -> HitboxDamage / HitboxGrab
 │   ├── platforms/    # Plataformas: Platform, GroundPlatform, OneWayPlatform
-│   ├── match/        # Módulos de la partida, uno por concern (GameManager, LivesManager, MatchTime, MatchCountdown, PowerFighterSlots, CameraFollow, SpawnPoint, PowerFighterConfigurer)
+│   ├── match/        # Módulos de la partida, uno por concern (GameManager, LivesManager, MatchTime, MatchCountdown, PersonSlots/person_slots, CameraFollow, SpawnPoint, PersonConfigurer)
 │   ├── ui/           # Scripts de las pantallas de UI en ui/; components/ refleja ui/components/ (common, hud, character_menu, match_menu: stage_tile, rule_row, stage_plan con el plano 2D del nivel)
 │   └── helpers/      # Clases de apoyo que NO son nodos: RefCounted y contenedores de datos/constantes
 │       ├── combat/   # Datos de ataques: Attacks, PowerAttacks, FightMove, HitboxMove
@@ -27,7 +27,7 @@ supersmashtux/
 │       ├── input/    # Controles: InputSettings (autoload), PlayerInputMap
 │       ├── ui/       # Helpers de UI: CharacterCatalog (Entry con config_id, display_name, glyph, model), StageCatalog (escenarios del menú: Random + map1), KeyText (texto de teclas leído del Input Map; lo comparten character_menu y match_menu)
 │       ├── characters/ # Fichas de personaje: CharacterRegistry (lee los .cfg), PersonConfig (ficha ya leída)
-│       ├── match/    # Datos de partida: PowerFighterData (un slot)
+│       ├── match/    # Datos de partida: PersonData (un slot: config_id, control, PersonType, lives e ids)
 │       └── ...       # Sueltos en la raíz (globales): game_balance.gd, global_utils.gd
 ├── materials/        # Materiales (.tres)
 ├── environments/     # Entornos de mundo (.tres)

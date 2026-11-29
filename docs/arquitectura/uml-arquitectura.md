@@ -38,12 +38,12 @@ classDiagram
 	Person ..> Hitbox : recibe daño
 	PlayerController ..> PlayerInputMap : usa
 	GlobalUtils o-- PlayerInputMap
-	SpawnPoint ..> PowerFighter : instancia
+	SpawnPoint ..> Person : instancia
 	GameManager ..> SpawnPoint : usa
 	GameManager o-- LivesManager
-	LivesManager ..> PowerFighter : track / respawn
-	GameManager o-- PowerFighterSlots
-	PowerFighterSlots *-- PowerFighterData
+	LivesManager ..> Person : track / respawn
+	GameManager o-- PersonSlots
+	PersonSlots *-- PersonData
 	GameManager ..> CameraFollow : crea y configura
 	GameManager o-- CameraFollow
 	GameManager o-- MatchTime
@@ -56,10 +56,10 @@ classDiagram
 - `Person`: moverse, saltar, ledge grab, plataformas one-way (drop-through y coyote time), daño, `respawn()`.
 - `Fighter`: ataques (15 `FightMove`), grab (con `HitboxGrab` y lanzamiento), shield (con defensa y roll).
 - `PowerFighter`: doble salto y ataques de poder (`PowerAttacks`); el "tercer salto" es el ataque de poder hacia arriba (`jump_power`).
-- Rol por composición: `PersonController3D` (nodo hijo) → `PlayerController` (teclado) / `NpcController` (IA propia + `Area3D` de detección). Ver `docs/arquitectura/nota-power-fighter-controller.md`.
-- `GameManager` es **modular**: un concern por módulo en `scripts/match/`, sin que un módulo le pregunte a otro. Ver `docs/arquitectura/nota-game-manager-modular.md`.
+- Rol por composición: `PersonController3D` (nodo hijo) → `PlayerController` (teclado) / `NpcController` (IA propia + `Area3D` de detección). Ver [nota-power-fighter-controller.md](nota-power-fighter-controller.md).
+- `GameManager` es **modular**: un concern por módulo en `scripts/match/`, sin que un módulo le pregunte a otro. Ver [nota-game-manager-modular.md](nota-game-manager-modular.md).
 - `GameManager` es el **nodo raíz del mapa**: cada mapa lo trae junto con `PlayArea`, `SpawnPoint1..4` y los nodos `LivesManager`, `MatchTime` y `MatchCountdown`. Las vidas las maneja `LivesManager`; el manager reemite sus señales.
-- `GameManager` tiene un `PowerFighterSlots` en memoria con un `PowerFighterData` por slot. `CharacterMenu` lo llena antes de cambiar de escena; no hay respaldo si está vacío. Ver `docs/arquitectura/nota-power-fighter-configurer.md`.
-- El reloj vive en `MatchTime` y la cuenta inicial en `MatchCountdown`. `GameManager` los arranca, escucha sus señales y decide el fin de la partida. Ver `docs/arquitectura/nota-match-time.md` y `docs/arquitectura/nota-match-countdown.md`.
-- A futuro el `GameManager` debería operar sobre `Person` (el papá) en vez de `PowerFighter`, para soportar más modos de juego.
+- `GameManager` tiene un `PersonSlots` en memoria con un `PersonData` por slot. `PersonData` lleva `type: PersonType`, que decide la capa (`Person` / `Fighter` / `PowerFighter`) construida desde el prefab único. `CharacterMenu` lo llena antes de cambiar de escena; no hay respaldo si está vacío. Ver [nota-person-configurer.md](nota-person-configurer.md) y [nota-person-type-por-slot.md](nota-person-type-por-slot.md).
+- El reloj vive en `MatchTime` y la cuenta inicial en `MatchCountdown`. `GameManager` los arranca, escucha sus señales y decide el fin de la partida. Ver [nota-match-time.md](nota-match-time.md) y [nota-match-countdown.md](nota-match-countdown.md).
+- La migración de `GameManager` hacia `Person` ya es parcial: `_fighters` y `get_valid_fighters()` son `Dictionary[int, Person]`, `person_slots` pasa `slot.type` al `SpawnPoint`, y `LivesManager` administra `Person`. Queda deuda de naming y winner: las señales, `get_winner()` y `_end_match()` siguen tipadas `PowerFighter`, y los diccionarios de ganador mezclan tipos. Ver [nota-person-type-por-slot.md](nota-person-type-por-slot.md).
 - Señales-objeto: `VerticalForceSignals`, `MoveSignals`, `MoveStates`, `JumpSignals`, `MoveInput` (RefCounted en `scripts/helpers/frame`).

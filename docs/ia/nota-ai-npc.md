@@ -70,7 +70,7 @@ general en [../arquitectura/nota-power-fighter-controller.md](../arquitectura/no
    - `frame.jump_signals.impulse` / `.fall_acceleration` (cálculo de altura de salto,
      `_calcule_max_jump_height_frames`).
    - La orilla: `frame.move_states.hanging` (antes bool temporal en `FrameMotionSignals`; ya migrado).
-3. **Configurer**: rama `NPC` -> `power_fighter.controller = NpcController.new()`; se borró `NPC_SCRIPT`.
+3. **PersonConfigurer**: rama `NPC` -> `person.controller = NpcController.new()`; se borró `NPC_SCRIPT`.
 4. **Hooks viejos de `Person`** (`_collect_input` y `_process_ai`) borrados.
 
 ### Ya resuelto en el controller

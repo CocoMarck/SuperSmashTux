@@ -90,7 +90,7 @@ actual si lo necesita.
 - `setup()` emite el segundo inicial aunque el reloj todavía no esté corriendo.
 - `time_out` se emite una sola vez; después de eso el reloj queda detenido.
 - No hay sudden death ni reglas extra de desempate: si vidas y daño empatan, es empate.
-- Abrir `map1.tscn` directo deja la partida sin peleadores porque `PowerFighterSlots` está vacío; el
+- Abrir `map1.tscn` directo deja la partida sin peleadores porque `PersonSlots` está vacío; el
   reloj no sustituye el lineup.
 
 ## Ver también
@@ -98,5 +98,5 @@ actual si lo necesita.
 - [nota-match-countdown.md](nota-match-countdown.md): el 3-2-1 previo a la pelea.
 - [nota-game-manager-modular.md](nota-game-manager-modular.md): módulos de la partida y
   responsabilidades.
-- [nota-power-fighter-configurer.md](nota-power-fighter-configurer.md): cómo se llena el lineup por
-  slot antes de cambiar de escena.
+- [nota-person-configurer.md](nota-person-configurer.md): cómo se llena el lineup por slot antes de
+  cambiar de escena.

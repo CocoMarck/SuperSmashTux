@@ -1,8 +1,8 @@
 # Nota: Escalabilidad de personajes
 
-> Qué tan fácil es sumar personajes con la arquitectura actual: qué funciona, qué estorba y una propuesta (**parcialmente implementada** al 2026-11-16). La jerarquía de clases vive en [arquitectura-personajes.md](arquitectura-personajes.md); el sistema de ataques en [nota-ataques.md](../combate/nota-ataques.md); el hitbox en [hitbox.md](../combate/hitbox.md); los nombres de animación en [asset-personaje.md](../arte/asset-personaje.md).
+> Qué tan fácil es sumar personajes con la arquitectura actual: qué funciona, qué estorba y una propuesta (**parcialmente implementada**; revisado al 2026-11-28 contra HEAD `97e41da`). La jerarquía de clases vive en [arquitectura-personajes.md](arquitectura-personajes.md); el sistema de ataques en [nota-ataques.md](../combate/nota-ataques.md); el hitbox en [hitbox.md](../combate/hitbox.md); los nombres de animación en [asset-personaje.md](../arte/asset-personaje.md).
 >
-> Rutas cortas: `scripts/characters/` (`person.gd`, `fighter.gd`, `power_fighter.gd`), `scripts/controllers/` (`player_controller.gd`, `npc_controller.gd`), `scripts/match/spawn_point.gd`, `scripts/helpers/combat/` (`attacks.gd`, `power_attacks.gd`, `fight_move.gd`, `hitbox_move.gd`), `scripts/combat/hitbox_damage.gd`. Líneas verificadas el 2026-11-07; rol migrado a controllers el 2026-11-16.
+> Rutas cortas: `scripts/characters/` (`person.gd`, `fighter.gd`, `power_fighter.gd`), `scripts/controllers/` (`player_controller.gd`, `npc_controller.gd`), `scripts/match/spawn_point.gd`, `scripts/match/person_configurer.gd`, `scripts/helpers/combat/` (`attacks.gd`, `power_attacks.gd`, `fight_move.gd`, `hitbox_move.gd`), `scripts/combat/hitbox_damage.gd`. Líneas verificadas el 2026-11-07; rol migrado a controllers el 2026-11-16; `PersonType` por slot y `PersonConfigurer` el 2026-11-28.
 
 ## Resumen
 
@@ -32,7 +32,7 @@
 ### 3. Doble salto y poderes atados a `PowerFighter`
 
 - `power_fighter.gd:161` (`_max_jumps = 2`, dentro de `_init()`) y el catálogo `power_attacks` viven en la misma clase. Mezclan dos cosas distintas: "puede lanzar poderes" y "tiene doble salto". Un personaje con poderes y salto simple (o al revés) no puede tomar solo una de las dos sin heredar la otra.
-- *Verificado (2026-11-07, ya no aplica):* `set_script()` ejecutaba el `_init()` del script nuevo (probado en Godot 4.7.2 con un proyecto de prueba aislado, nodo plano + `set_script`), por eso el `_max_jumps = 2` aplicaba a `Player`/`NPC` aunque el prefab no tuviera script. Hoy ya no hay `set_script`: el prefab trae `script = power_fighter.gd` y `_max_jumps = 2` corre en su `_init()`.
+- *Verificado (2026-11-07, matizado el 2026-11-28):* `set_script()` ejecutaba el `_init()` del script nuevo (probado en Godot 4.7.2 con un proyecto de prueba aislado, nodo plano + `set_script`), por eso el `_max_jumps = 2` aplicaba a `Player`/`NPC` aunque el prefab no tuviera script. Hoy **no hay `set_script` para el rol**: el prefab trae `script = power_fighter.gd` y `_max_jumps = 2` corre en su `_init()`. Sí hay `set_script` para **capacidad/capa**: `person_configurer.gd:43,72` lo usa al construir `Fighter` y `Person` desde ese prefab; `POWER_FIGHTER` conserva el script. Ver [nota-person-type-por-slot.md](nota-person-type-por-slot.md).
 
 ### 4. `Player`/`NPC` al final de la herencia (problema principal) — **RESUELTO (2026-11-16)**
 
@@ -41,7 +41,7 @@
 - *Lo que se ganaba:* un solo prefab sirve para jugador y NPC.
 - *Lo que costaba:* para un personaje con script propio habría que crear `PlayerX extends X` y `NPCX extends X`, copiando la lógica de `player.gd` y `npc.gd`. Con N personajes son 2N clases de rol. Además, el `match` de `spawn()` solo cubre `PLAYER` y `NPC` (`scripts/helpers/global_utils.gd:5`), así que cualquier otro rol no recibe script.
 
-> **Resuelto:** el rol dejó de ser herencia. `Player`/`NPC` (y `player.gd`/`npc.gd`) se borraron y viven como nodos hijos `PlayerController`/`NpcController` (`PersonController3D`). El prefab lleva `script = power_fighter.gd` y el configurer asigna `controller` en vez de `set_script`. Ver [nota-power-fighter-controller.md](nota-power-fighter-controller.md).
+> **Resuelto:** el rol dejó de ser herencia. `Player`/`NPC` (y `player.gd`/`npc.gd`) se borraron y viven como nodos hijos `PlayerController`/`NpcController` (`PersonController3D`). El prefab lleva `script = power_fighter.gd` y el configurer asigna `controller` en vez de `set_script` **para rol**; el cambio de capa sí usa `set_script` en `person_configurer.gd:43,72`. Ver [nota-power-fighter-controller.md](nota-power-fighter-controller.md) y [nota-person-type-por-slot.md](nota-person-type-por-slot.md).
 
 ### 5. Los datos solo cubren golpes
 
@@ -50,14 +50,15 @@
 
 ### 6. Animaciones atadas por nombre
 
-- `_attack_anim()` (`fighter.gd:595-599`) reproduce `_current_attack.name` en el `AnimationPlayer`. El nombre del `FightMove` **es** el nombre de la animación; ahora tiene setter porque el loader de `.fighter.cfg` lo asigna desde cfg, así que el cfg debe respetar esos nombres exactos.
+- `_attack_anim()` (`fighter.gd:628-632`) reproduce `_current_attack.name` en el `AnimationPlayer`. El nombre del `FightMove` **es** el nombre de la animación; ahora tiene setter porque el loader de `.fighter.cfg` lo asigna desde cfg, así que el cfg debe respetar esos nombres exactos.
 - Un modelo nuevo debe traer esos nombres exactos (lista en [asset-personaje.md](../arte/asset-personaje.md), sección Animaciones). Si falta uno, ese doc advierte que puede romperse.
 - *Efecto:* es una ventaja para variantes (cambiar de modelo no toca código) y un límite para personajes con animaciones distintas.
 
-### 7. `GameManager` acoplado a `PowerFighter`
+### 7. `GameManager` acoplado a `PowerFighter` — **PARCIALMENTE RESUELTO (2026-11-28)**
 
-- El lineup, las vidas y el fin de partida del `GameManager` asumen `PowerFighter`. Para modos futuros (equipos, objetivos, `Person` que no pelea) conviene que opere sobre **`Person`**, el papá común, en vez de la capa de combate.
-- *Por qué pesa:* un modo nuevo que no sea pelea tendría que fingir ser `PowerFighter` o duplicar la lógica del manager.
+- El lineup, las vidas y el fin de partida del `GameManager` asumían `PowerFighter`. Hoy `LivesManager` administra `Person`, `_fighters` y `get_valid_fighters()` son `Dictionary[int, Person]`, `person_slots` guarda `PersonData` con `type` y el `SpawnPoint` recibe ese tipo. El manager ya opera sobre **`Person`** en buena parte del flujo.
+- *Deuda residual:* las señales y `get_winner()`/`_end_match()` siguen tipadas `PowerFighter`, los datos de ganador mezclan tipos, `FightHUD` filtra `PowerFighter` y `PersonType.FIGHTER` no tiene productor real en la UI. Ver [nota-person-type-por-slot.md](nota-person-type-por-slot.md).
+- *Por qué pesa:* un modo nuevo que no sea pelea todavía tendría que fingir ser `PowerFighter` en el HUD y al decidir el ganador, aunque el resto del flujo ya acepte `Person`.
 
 ## Dificultad hoy
 
@@ -91,6 +92,7 @@ flowchart LR
 ## Ver también
 
 - [arquitectura-personajes.md](arquitectura-personajes.md): jerarquía `Person` → `Fighter` → `PowerFighter`.
+- [nota-person-type-por-slot.md](nota-person-type-por-slot.md): cómo `PersonData.type` elige la capa desde el prefab único.
 - [nota-ataques.md](../combate/nota-ataques.md): cómo se elige y ejecuta un ataque.
 - [hitbox.md](../combate/hitbox.md): construcción y ciclo de vida del hitbox.
 - [asset-personaje.md](../arte/asset-personaje.md): nombres de animación fijos.

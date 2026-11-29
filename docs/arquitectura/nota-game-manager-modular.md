@@ -41,7 +41,7 @@ cambian**. Nada de reglas depende de que la cámara exista.
 | Módulo | `class_name` | Concern | Estado |
 |---|---|---|---|
 | Reglas de partida | `GameManager` | lineup, spawn, fin, cámara y orquestación de la cuenta inicial y el reloj | **LISTO** |
-| Datos de lineup | `PowerFighterSlots` | datos por slot: control, `config_id`, vidas y `player_id` | **LISTO** |
+| Datos de lineup | `PersonSlots` | datos por slot: control, `config_id`, `type` (`PersonType`), vidas y `player_id` | **LISTO** |
 | Vidas | `LivesManager` | vidas, muerte por salir del `PlayArea`, respawn y eliminación | **LISTO** |
 | Reloj | `MatchTime` | tiempo límite o transcurrido; avisa cada segundo y al agotarse | **LISTO** |
 | Cuenta inicial | `MatchCountdown` | 3-2-1 previo a la pelea; no congela ni muestra letrero | **LISTO** |
@@ -50,12 +50,12 @@ cambian**. Nada de reglas depende de que la cámara exista.
 | Config de persona | `PersonConfig` | `RefCounted` con identidad, model/offset, momentum, movimiento, salto, intervals y `air_jump_duration` | **LISTO** |
 | Registro de personajes | `CharacterRegistry` | helper (no nodo): lee `identities.cfg`, valida ids y expone `playable_ids()` / `display_name()` | **LISTO** |
 | Catálogo de selección | `CharacterCatalog` | helper (no nodo): arma `Entry` con `config_id`, nombre, glifo, modelo y flag de selección | **LISTO** |
-| Armado | `PowerFighterConfigurer` | recibe `config_id`, lee `.person.cfg`, `.fighter.cfg` y `.power_fighter.cfg` con `ConfigFile` (sin validación) y aplica la config al prefab; Tux ya no tiene overrides hardcodeados | **LISTO** |
+| Armado | `PersonConfigurer` | recibe `config_id`, `person_type` y `control_type`; arma la capa `Person`/`Fighter`/`PowerFighter` desde el prefab único, lee `.person.cfg`, `.fighter.cfg` y `.power_fighter.cfg` con `ConfigFile` (sin validación) y aplica la config; Tux ya no tiene overrides hardcodeados | **LISTO** |
 
-`GameManager` también spawnea a los peleadores. El lineup sale de `power_fighter_slots`
-(`PowerFighterSlots`), que llena `CharacterMenu` antes de cambiar de escena. **No hay respaldo**: si
-un slot no existe, no se spawnea. Abrir `map1.tscn` directo desde el editor deja la partida sin
-peleadores.
+`GameManager` también spawnea a los peleadores. El lineup sale de `person_slots`
+(`PersonSlots`), que llena `CharacterMenu` antes de cambiar de escena. Cada `PersonData` incluye
+`type: PersonType`, que decide la capa a construir. **No hay respaldo**: si un slot no existe, no se
+spawnea. Abrir `map1.tscn` directo desde el editor deja la partida sin peleadores.
 
 > Resto temporal: `scripts/helpers/match_setup_legacy.gd` (`MatchSetupLegacy`) sigue en el repo, pero
 > no lo referencia nadie. No forma parte del flujo y se puede borrar.
@@ -71,12 +71,12 @@ Vive en `scripts/match/lives_manager.gd` y es un **nodo hijo del mapa** (`LivesM
 `map1.tscn`). El `GameManager` lo toma con `$LivesManager`.
 
 - **Configuración fija**: solo `respawn_delay` (`@export` del nodo).
-- **Datos por partida**: el `GameManager` los inyecta. `setup(fighter_parent, play_area_bounds)` le pasa el padre y el área; `track(power_fighter, max_lives, respawn_position)` registra a cada peleador recién spawneado. Las vidas salen de `PowerFighterData.lives`; el `GameManager` llama `track(power_fighter, slot.lives, ...)`. Ya no existe `lives_per_character`.
+- **Datos por partida**: el `GameManager` los inyecta. `setup(person_parent, play_area_bounds)` le pasa el padre y el área; `track(person, max_lives, respawn_position)` registra a cada peleador recién spawneado. Las vidas salen de `PersonData.lives`; el `GameManager` llama `track(person, slot.lives, ...)`. Ya no existe `lives_per_character`.
 - **Ciclo**: `start()` empieza a revisar salidas del `PlayArea`; `stop()` lo detiene al terminar la partida.
-- **Señales**: `lives_changed`, `eliminated` (antes del `queue_free`), `respawned` y `deaths_resolved(remaining)`.
-- **Consulta**: `get_lives(power_fighter) -> int` expone las vidas restantes para que `GameManager` pueda desempatar al agotarse el tiempo.
+- **Señales**: `lives_changed`, `eliminated` (antes del `queue_free`), `respawned` y `deaths_resolved(remaining)`. Siguen con nombres del pasado, pero en el flujo de vidas tipan y emiten `Person`.
+- **Consulta**: `get_lives(person) -> int` expone las vidas restantes para que `GameManager` pueda desempatar al agotarse el tiempo. Los diccionarios internos (`_lives`, `_respawn_position`, `_death_position`) usan `Person` como llave.
 
-El `GameManager` **reemite** `lives_changed` y `power_fighter_eliminated` para conservar el contrato del HUD, y con `deaths_resolved` decide el fin de la partida. Los peleadores siguen siendo **hijos directos del `GameManager`** porque la cámara y el HUD los descubren como hermanos; `LivesManager` solo los saca del árbol y los vuelve a meter durante el respawn.
+El `GameManager` **reemite** `lives_changed` y `power_fighter_eliminated` para conservar el contrato del HUD (nombre viejo, dato `Person`), y con `deaths_resolved` decide el fin de la partida. Los peleadores siguen siendo **hijos directos del `GameManager`** porque la cámara y el HUD los descubren como hermanos; `LivesManager` solo los saca del árbol y los vuelve a meter durante el respawn.
 
 ## `MatchTime` — reloj de la partida
 
@@ -92,7 +92,7 @@ El `GameManager` lo toma con `$MatchTime`, lo configura y escucha sus señales.
   ¡PELEA!. `_end_match()` lo detiene.
 
 El fin por tiempo no vive en `MatchTime`: cuando llega `time_out`, `GameManager` consulta
-`LivesManager.get_lives()` y el daño de los peleadores para decidir al ganador. Ver
+`LivesManager.get_lives(person)` y el daño de los peleadores para decidir al ganador. Ver
 [nota-match-time.md](nota-match-time.md).
 
 ## `MatchCountdown` — cuenta inicial
@@ -110,25 +110,26 @@ El letrero y su duración viven en `GameManager.fight_sign_seconds`. `GameManage
 congela a los peleadores durante la cuenta. Ver
 [nota-match-countdown.md](nota-match-countdown.md).
 
-## `PowerFighterSlots` — lineup por slot
+## `PersonSlots` — lineup por slot
 
-`PowerFighterData` (`scripts/helpers/match/power_fighter_data.gd`) es un `RefCounted` con los datos de un
-slot: `control`, `config_id`, `lives` y `player_id`.
+`PersonData` (`scripts/helpers/match/person_data.gd`) es un `RefCounted` con los datos de un
+slot: `control`, `config_id`, `type` (`PersonType`), `lives` y `player_id` (y `npc_id`).
 
-`PowerFighterSlots` (`scripts/match/power_fighter_slots.gd`) es un `Node` que guarda un
-`Dictionary[int, PowerFighterData]`. El `GameManager` lo instancia con `PowerFighterSlots.new()` como
-propiedad (`power_fighter_slots`); **no** se cuelga del árbol.
+`PersonSlots` (`scripts/match/person_slots.gd`) es un `Node` que guarda un
+`Dictionary[int, PersonData]`. El `GameManager` lo instancia con `PersonSlots.new()` como
+propiedad (`person_slots`); **no** se cuelga del árbol.
 
-- `set_slot(id, data)`: valida que sea `PowerFighterData` y que `config_id` esté en
-  `CharacterRegistry.playable_ids()`. Ya no hay enum `PowerFighterConfig` ni `CONFIG_OPTIONS`.
+- `set_slot(id, data)`: valida que sea `PersonData` y que `config_id` pase
+  `CharacterRegistry.is_playable()`. Ya no hay enum `PowerFighterConfig` ni `CONFIG_OPTIONS`.
 - `get_slot(id)`: devuelve los datos; si el slot no existe, falla a propósito.
 - `has_slot(id)`: dice si ese slot está ocupado.
 - `get_slots()`: devuelve el diccionario completo. A diferencia de una lista compactada, conserva el
   id de cada slot.
 
-`CharacterMenu` escribe con `set_slot(i, data)` y `GameManager._spawn_all_power_fighters()` lee con
-`has_slot(i)` + `get_slot(i)`. Deuda conocida: `FightHud` todavía usa `get_slots().values()` y luego
-indexa por slot; eso solo es correcto si los slots son contiguos. Pendiente usar `has_slot/get_slot`.
+`CharacterMenu` escribe con `set_slot(i, data)` y `GameManager._spawn_all_power_fighters()` (nombre
+viejo, deuda de naming) lee con `has_slot(i)` + `get_slot(i)` y pasa `slot.type` al `SpawnPoint`.
+Deuda conocida: `FightHud` filtra `PowerFighter`, así que un slot `PERSON` o `FIGHTER` no se muestra
+bien. Ver [nota-person-type-por-slot.md](nota-person-type-por-slot.md).
 
 ## Módulos que faltan
 
@@ -185,13 +186,19 @@ muerte por `hp == 0` (que es la que dispararía el ragdoll) sigue pendiente.
 
 - **`MatchHUD`**: puente entre las reglas y el `FightHud`, para sacar del manager el contrato de señales.
 - **`GameSpeed`**: cámara lenta o freeze al dar un golpe killer.
-- **Nombre visible en HUD/menu (decisión actual)**: `Person` guarda solo `id`; el texto visible vive en `data/characters/identities.cfg` y sale por `CharacterRegistry.display_name()` / `CharacterCatalog`. `FightHUD` resuelve el nombre con `CharacterCatalog.get_entry_by_config_id(power_fighter.id)` (`fight_hud.gd:268`). `character_name` ya salió del `.person.cfg` y solo queda como campo muerto en `PersonConfig`. No declarar `var name` en `Person` porque choca con `Node.name`.
+- **Nombre visible en HUD/menu (decisión actual)**: `Person` guarda solo `id`; el texto visible vive en `data/characters/identities.cfg` y sale por `CharacterRegistry.display_name()`. `CharacterCatalog` solo arma las entradas de selección de UI. `FightHUD` resuelve el nombre con `CharacterRegistry.display_name(power_fighter.id)` (`fight_hud.gd:269`). `character_name` ya salió del `.person.cfg` y solo queda como campo muerto en `PersonConfig`. No declarar `var name` en `Person` porque choca con `Node.name`.
 - **`ScoreManager`** o similar: quién va ganando, para el HUD.
 - **`AudioManager`**: sonidos de golpe, muerte, KO. Mismo patrón que el comentarista.
 
-### Deuda de diseño: `GameManager` debe tratar `Person`
+### Deuda de diseño: migración casi completa (winner / naming / HUD)
 
-El `GameManager` hoy trabaja con `PowerFighter` porque el único modo es pelea. Para crecer a otros modos (equipos, objetivos, `Person` que no pelea), conviene que opere sobre **`Person`**, el papá común de `Fighter`, `PowerFighter` y futuros personajes (el rol jugador/NPC es un controller hijo, no una subclase). Así el manager no arrastra ataques, saltos ni poderes que no todos los modos necesitan.
+El `GameManager` ya opera parcialmente sobre `Person`: `_fighters` y `get_valid_fighters()` son
+`Dictionary[int, Person]`, `person_slots` guarda `PersonData` con `type`, el `SpawnPoint` recibe
+`slot.type` y `LivesManager` administra `Person`. Lo que falta cerrar es el **naming** y el
+**ganador**: las señales siguen con nombres `power_fighter_*`, `match_ended`, `get_winner()` y
+`_end_match()` siguen tipadas `PowerFighter`, los diccionarios de desempate mezclan `Person` y
+`PowerFighter`, y `FightHud` filtra `PowerFighter` (un slot `PERSON`/`FIGHTER` no se muestra bien).
+Ver [nota-person-type-por-slot.md](nota-person-type-por-slot.md).
 
 ## Cómo se documenta la modularidad
 
