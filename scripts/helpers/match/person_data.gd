@@ -1,6 +1,7 @@
-class_name PowerFighterData
+class_name PersonData
 extends RefCounted
 
+var type: GlobalUtils.PersonType
 var control: GlobalUtils.ControlType
 var config_id: StringName
 var lives: int

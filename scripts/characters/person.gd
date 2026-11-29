@@ -64,7 +64,6 @@ var _animation_player: AnimationPlayer
 var _air_jump_time :float = 0
 var _air_jump_duration :float = 0.5833
 var _current_air_jump_anim :String = "air_jump"
-var _allow_jump_anim: bool = false
 
 # Propiedades privadas | Aceleración horizontal
 var _ground_acceleration: float = 40.0
@@ -243,6 +242,8 @@ func respawn(at_position: Vector3) -> void:
 	Reaparecer limpio: posicion, velocidad, daño, saltos, ataque/hitbox en curso, agarre de
 	orilla y orientacion inicial, todo se resetea.
 	'''
+	_horizontal_move = true
+	_allow_jump = true
 	global_position = at_position
 	_target_velocity = Vector3.ZERO
 	damage_percentage = 0.0
@@ -583,7 +584,6 @@ func _move(delta: float, signals: VerticalForceSignals) -> MoveSignals:
 	if _first_jump_frame:
 		_target_velocity.y = jump_impulse
 		_clean_heavy_hitstun_state() # Cancelar heavy hitstun si es que hay.
-		_allow_jump_anim = true
 		if signals.air_count > 0:
 			_set_jumps_to_max()
 		else:
@@ -626,14 +626,10 @@ func _get_move_states(signals: MoveSignals) -> MoveStates:
 	# Movimiento normal
 	var moving = signals.direction.x != 0.0
 	
-	var jumping = false
-	var rising = false
-	signals.velocity.y > 0 and _allow_jump_anim
-	if signals.velocity.y > 0:
-		jumping = _allow_jump_anim
-		rising = not _allow_jump_anim
-	if signals.velocity.y < 0:
-		_allow_jump_anim = false
+	var jumping: bool = _air_jump_time > 0
+	var rising: bool = signals.velocity.y > 0
+	if rising:
+		jumping = _jump_count > 0
 	
 	var falling = not (jumping or rising) and not signals.on_floor
 
@@ -684,13 +680,16 @@ func _get_move_states(signals: MoveSignals) -> MoveStates:
 	})
 	
 func _set_jumps_to_max() -> void:
-	_air_jump_time = 0
 	_jump_count = _max_jumps
 
 func _move_anim(delta:float, states: MoveStates) -> void:
 	'''
 	Animaciones
 	'''
+	# Init tiempo de anim
+	if _first_jump_frame:
+		_air_jump_time = _air_jump_duration
+
 	# En el piso
 	if states.neutral_up:
 		_animation_player.play("look_up")
@@ -705,7 +704,7 @@ func _move_anim(delta:float, states: MoveStates) -> void:
 	elif states.running:
 		_animation_player.play("run")
 	# En el aire
-	elif _jump_count >= 1 and _air_jump_time > 0:
+	elif states.jumping:
 		# Animacion de salto en el aire.
 		if _air_jump_time == _air_jump_duration:
 			# Actualizar anim de segundo satlo segun el caso.
@@ -721,8 +720,6 @@ func _move_anim(delta:float, states: MoveStates) -> void:
 					_current_air_jump_anim = "moving_jump"
 		_animation_player.play(_current_air_jump_anim)
 		_air_jump_time -= delta
-	elif states.jumping:
-		_air_jump_time = _air_jump_duration
 	elif states.rising:
 		_animation_player.play("air_rising")
 		_air_jump_time = 0
@@ -843,6 +840,7 @@ func _apply_hard_landing(delta: float, signals: VerticalForceSignals) -> void:
 	if _hard_landing_time <= 0.0 or not signals.on_floor:
 		_first_frame_on_foot = true
 		_hard_landing_time = 0.0
+		_horizontal_move = true # Por si acaso
 
 # Funciones | Hitstun
 func _hitstun_active() -> bool:
@@ -865,6 +863,8 @@ func _apply_hitstun(delta: float) -> void:
 		_ledge_release_count = 0.0 # Para poder agarrarse
 		_pivot.rotation_degrees.x = 0
 		_knockback_decay_time = 0.0 # Para reiniciar tiempo de movimiento de knockback
+		_horizontal_move = true
+		_first_frame_on_floor = true
 	
 func _hitstun_anim(delta: float, signals: VerticalForceSignals) -> void:
 	if signals.air_count < GameBalance.AIR_COUNT_HITSTUN_AIR_ANIM_THRESHOLD or signals.on_floor:
@@ -910,6 +910,7 @@ func _heavy_hitstun_get_up_move(delta: float, signals: VerticalForceSignals):
 			_immunity_to_damage = false
 			_ledge_release_count = 0.0 # Para poder agarrarse
 			_heavy_hitstun_wait_to_get_up = false
+			_horizontal_move = true
 		_heavy_hitstun_get_up_time -= delta
 	else:
 		if signals.on_floor:
@@ -1074,7 +1075,6 @@ func _process_stun(delta: float, frame: FrameMotionSignals) -> void:
 		return
 	if _heavy_hitstun_active():
 		_apply_heavy_hitstun(delta, frame.vertical_force_signals)
-		return
 	if _need_another_middle_stun(delta, frame):
 		return
 	if _hard_landing_active():

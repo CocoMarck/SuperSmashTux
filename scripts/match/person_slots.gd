@@ -1,4 +1,4 @@
-class_name PowerFighterSlots
+class_name PersonSlots
 extends Node
 
 '''
@@ -6,9 +6,9 @@ extends Node
 Solo tiene data de slots, tiene función para almacenar fighters.
 '''
 
-var _slots: Dictionary[int, PowerFighterData]
+var _slots: Dictionary[int, PersonData]
 
-func set_slot(id: int, data: PowerFighterData) -> void:
+func set_slot(id: int, data: PersonData) -> void:
 	# assert(condición, mensaje): un assert("texto") a secas nunca falla, porque el texto cuenta como true.
 	assert(data != null, "Need PowerFighterData, not null.")
 	assert(
@@ -17,11 +17,11 @@ func set_slot(id: int, data: PowerFighterData) -> void:
 	_slots[id] = data
 		
 
-func get_slot(id: int) -> PowerFighterData:
+func get_slot(id: int) -> PersonData:
 	return _slots[id]
 
 func has_slot(id: int) -> bool:
 	return _slots.has(id)
 
-func get_slots() -> Dictionary[int, PowerFighterData]:
+func get_slots() -> Dictionary[int, PersonData]:
 	return _slots

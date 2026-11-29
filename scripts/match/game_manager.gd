@@ -40,7 +40,7 @@ const CAMERA_FOLLOW_PREFAB: PackedScene = preload("res://prefabs/camera_follow.t
 
 # Propiedades privadas | Estado por personaje | Match lives
 @onready var _lives_manager: LivesManager = $LivesManager
-var _fighters: Dictionary[int, PowerFighter] = {} # roster para congelar
+var _fighters: Dictionary[int, Person] = {} # roster para congelar
 
 # Propiedades privadas | Estado de la partida (cronómetro y fin).
 var _match_running: bool = false # false durante la cuenta regresiva y tras el fin; el cronómetro solo avanza en true.
@@ -56,7 +56,7 @@ var _play_area_bounds: AABB = AABB()
 @onready var _spawn_point2: SpawnPoint = $SpawnPoint2
 @onready var _spawn_point3: SpawnPoint = $SpawnPoint3
 @onready var _spawn_point4: SpawnPoint = $SpawnPoint4
-var power_fighter_slots: PowerFighterSlots = PowerFighterSlots.new()
+var person_slots: PersonSlots = PersonSlots.new()
 
 # Propiedades privadas | Cámara
 var _camera_follow: CameraFollow
@@ -76,16 +76,16 @@ func _spawn_all_power_fighters() -> void:
 	var spawn_points = _get_spawn_points()
 	for i in range(0, spawn_points.size()):
 		# Slot vacío en la selección: no se spawnea nadie ahí.
-		var slot: PowerFighterData
-		if power_fighter_slots.has_slot(i):
-			slot = power_fighter_slots.get_slot(i)
+		var slot: PersonData
+		if person_slots.has_slot(i):
+			slot = person_slots.get_slot(i)
 		else:
 			continue
 		
 		# SpawnPoint.spawn se encarga de instanciar y posicionar al peleador.
 		var spawn_point = spawn_points[i]
-		var power_fighter: PowerFighter = spawn_point.spawn( 
-			slot.config_id, slot.control, slot.player_id, slot.npc_id )
+		var power_fighter: Person = spawn_point.spawn( 
+			slot.config_id, slot.type, slot.control, slot.player_id, slot.npc_id )
 
 		
 		var is_player: bool = slot.control == GlobalUtils.ControlType.PLAYER
@@ -105,14 +105,14 @@ func _spawn_all_power_fighters() -> void:
 		_camera_follow.add_focus(power_fighter)
 
 # Funciones | `PowerFighters`
-func get_valid_fighters() -> Dictionary[int, PowerFighter]:
+func get_valid_fighters() -> Dictionary[int, Person]:
 	'''
 	Devuelve una copia con solo los peleadores cuya instancia sigue viva.
 	No devuelve `_fghters` directo para no exponer referencias muertas.
 	'''
-	var valid: Dictionary[int, PowerFighter] = {}
+	var valid: Dictionary[int, Person] = {}
 	for id: int in _fighters.keys():
-		var fighter: PowerFighter = _fighters[id]
+		var fighter: Person = _fighters[id]
 		if is_instance_valid(fighter):
 			valid[id] = fighter
 	return valid
@@ -126,10 +126,10 @@ func _determine_the_winner() -> int:
 	
 	Retorna el id, si es empate menos uno.
 	'''
-	var valid_fighters :Dictionary[int, PowerFighter] = get_valid_fighters()
-	var candidates : Dictionary[int, PowerFighter] = {}
+	var valid_fighters :Dictionary[int, Person] = get_valid_fighters()
+	var candidates : Dictionary[int, Person] = {}
 	for id: int  in valid_fighters.keys():
-		var fighter: PowerFighter = valid_fighters[id]
+		var fighter: Person = valid_fighters[id]
 		if _lives_manager.get_lives(fighter) <= 0:
 			continue
 		candidates[id] = fighter

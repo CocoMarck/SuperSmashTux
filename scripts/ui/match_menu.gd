@@ -29,7 +29,7 @@ var lives: int = LIVES_DEFAULT
 var time_index: int = TIME_DEFAULT_INDEX
 
 # Propiedades privadas
-var _fighters: Dictionary[int, PowerFighterData] = {}
+var _fighters: Dictionary[int, PersonData] = {}
 var _stages: Array[StageCatalog.Entry] = []
 var _tiles: Array[StageTile] = []
 var _zone: Zone = Zone.STAGES
@@ -116,7 +116,7 @@ func _input(event: InputEvent) -> void:
 	_refresh()
 
 # Funciones
-func setup(fighters: Dictionary[int, PowerFighterData]) -> void:
+func setup(fighters: Dictionary[int, PersonData]) -> void:
 	'''
 	Recibe los peleadores por slot (sin vidas): las vidas se aplican al arrancar la partida.
 	'''
@@ -290,9 +290,9 @@ func _start_match(stage: StageCatalog.Entry) -> void:
 	level.add_child(load(FIGHT_HUD_SCENE).instantiate())
 	level.set_time_limit(TIME_OPTIONS[time_index])
 	for slot: int in _fighters:
-		var data: PowerFighterData = _fighters[slot]
+		var data: PersonData = _fighters[slot]
 		data.lives = lives
-		level.power_fighter_slots.set_slot(slot, data)
+		level.person_slots.set_slot(slot, data)
 	get_tree().change_scene_to_node(level)
 
 # Funciones | Pintado

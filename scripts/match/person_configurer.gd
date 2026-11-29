@@ -1,4 +1,4 @@
-class_name PowerFighterConfigurer
+class_name PersonConfigurer
 
 # Constantes prefab
 # Este es el standard prefab. Es la base/dummy. Sin cfg, ni build especial, por diseño. No "arreglar" cargando un `cfg` o algo asi. Los cambios finales del moveset van en code.
@@ -6,10 +6,11 @@ const POWER_FIGHTER_PREFAB = preload("res://prefabs/standard_power_fighter.tscn"
 
 # Funciones
 static func create( 
-	config_id: StringName, control_type: GlobalUtils.ControlType ) -> PowerFighter:
+	config_id: StringName, 
+	person_type: GlobalUtils.PersonType, control_type: GlobalUtils.ControlType ) -> Person:
 
 	# Preparar instancia
-	var power_fighter = POWER_FIGHTER_PREFAB.instantiate()
+	var prefab: PowerFighter = POWER_FIGHTER_PREFAB.instantiate()
 	var person_config: PersonConfig
 	var fighter_config: FighterConfig
 	var power_fighter_config: PowerFighterConfig
@@ -18,7 +19,8 @@ static func create(
 	var has_person_config: bool = CharacterRegistry.has_person_config(config_id)
 	var has_fighter_config: bool = CharacterRegistry.has_fighter_config(config_id)
 	var has_power_fighter_config: bool = CharacterRegistry.has_power_fighter_config(config_id)
-
+	
+	# Establecer configs
 	if has_person_config:
 		person_config = CharacterRegistry.load_person_config(
 			CharacterRegistry.person_config_path(config_id) )
@@ -31,30 +33,46 @@ static func create(
 	
 	# Construir instancia solo si existe person. `<id>.person.cfg` es el requisito mínimo para un nuevo personaje.
 	if has_person_config:
-		_build_instance(power_fighter, person_config)
+		_build_instance(prefab, person_config)
+		
+	# Construir tipo de peleador
+	if person_type == GlobalUtils.PersonType.PERSON:
+		# Eliminar el escudo ya que no necesita esa madre.
+		_power_fighter_prefab_to_person(prefab)
+	elif person_type == GlobalUtils.PersonType.FIGHTER:
+		prefab.set_script(Fighter)
+	# Da igual el prefab es power fighter
+	#elif person_type == GlobalUtils.PersonType.POWER_FIGHTER: pass
 	
 	# Establecer configuración al personaje
 	if has_person_config:
-		_apply_person_config(power_fighter, person_config)
-	if has_fighter_config:
-		_apply_fighter_config(power_fighter, fighter_config)
-	if has_power_fighter_config:
-		_apply_power_fighter_config(power_fighter, power_fighter_config)
+		_apply_person_config(prefab, person_config)
+	if has_fighter_config and (prefab is Fighter):
+		_apply_fighter_config(prefab, fighter_config)
+	if has_power_fighter_config and (prefab is PowerFighter):
+		_apply_power_fighter_config(prefab, power_fighter_config)
 
 	# Establecer tipo de control
 	match control_type:
 		GlobalUtils.ControlType.PLAYER:
-			power_fighter.controller = PlayerController.new()
+			prefab.controller = PlayerController.new()
 		GlobalUtils.ControlType.NPC:
-			power_fighter.controller = NpcController.new()
+			prefab.controller = NpcController.new()
 		GlobalUtils.ControlType.NONE:
 			pass
 	
-	return power_fighter
+	return prefab
+	
 
 # Construir instancia
-static func _build_instance(power_fighter: Node3D, config: PersonConfig) -> void:
-	var visual = power_fighter.get_child(0)
+static func _power_fighter_prefab_to_person(prefab: PowerFighter) -> void:
+	var visual: Node3D = prefab.get_node("Visual")
+	var shield: MeshInstance3D = visual.get_node("ShieldMeshInstance3D")
+	shield.queue_free()
+	prefab.set_script(Person)
+
+static func _build_instance(node3d: Node3D, config: PersonConfig) -> void:
+	var visual = node3d.get_child(0)
 	var asset = visual.get_child(0)
 
 	var loaded_model = load(config.model)
@@ -72,39 +90,39 @@ static func _build_instance(power_fighter: Node3D, config: PersonConfig) -> void
 
 # Aplicar configuración
 static func _apply_person_config(
-	power_fighter: PowerFighter, person_config: PersonConfig) -> void:
+	person: Person, person_config: PersonConfig) -> void:
 	'''
 	Movimiento e identidad desde `<id>.person.cfg`. Aplica a cualquier personaje.
 	'''
-	power_fighter.id = person_config.id
+	person.id = person_config.id
 	
 	# Person config
-	power_fighter.set_duration_of_anims(person_config.air_jump_duration)
-	power_fighter.set_momentum(
+	person.set_duration_of_anims(person_config.air_jump_duration)
+	person.set_momentum(
 		person_config.ground_acceleration, person_config.ground_friction, 
 		person_config.air_acceleration, person_config.knockback_friction)
 	# ^
 	# | ground_acceleration, ground_friction, air_acceleration, knockback_friction
-	power_fighter.set_anim_offset(person_config.hanging_anim_offset)
+	person.set_anim_offset(person_config.hanging_anim_offset)
 
-	power_fighter.jump_impulse = person_config.jump_impulse
-	power_fighter.walking_speed = person_config.walking_speed
-	power_fighter.running_speed = person_config.running_speed
-	power_fighter.walk_step_interval = person_config.walk_step_interval
-	power_fighter.run_step_interval = person_config.run_step_interval
-	power_fighter.crouch_move_step_interval = person_config.crouch_move_step_interval
+	person.jump_impulse = person_config.jump_impulse
+	person.walking_speed = person_config.walking_speed
+	person.running_speed = person_config.running_speed
+	person.walk_step_interval = person_config.walk_step_interval
+	person.run_step_interval = person_config.run_step_interval
+	person.crouch_move_step_interval = person_config.crouch_move_step_interval
 
 static func _apply_fighter_config(
-	power_fighter: PowerFighter, fighter_config: FighterConfig) -> void:
+	fighter: Fighter, fighter_config: FighterConfig) -> void:
 	'''
 	Aca se podria validar cada ataque (por motivos debug, o protejer el juego), pero creo que es mejor crash si esta mal el `FightMove`.
 	'''
 	# Fight moves
-	power_fighter.fight_moves_with_simple_sound = fighter_config.fight_moves_with_simple_sound
-	power_fighter.fight_moves_with_hitspawn_sound = fighter_config.fight_moves_with_hitspawn_sound
+	fighter.fight_moves_with_simple_sound = fighter_config.fight_moves_with_simple_sound
+	fighter.fight_moves_with_hitspawn_sound = fighter_config.fight_moves_with_hitspawn_sound
 	
 	# Attacks
-	power_fighter.attacks = fighter_config.attacks
+	fighter.attacks = fighter_config.attacks
 
 static func _apply_power_fighter_config(
 	power_fighter: PowerFighter, power_fighter_config: PowerFighterConfig) -> void:

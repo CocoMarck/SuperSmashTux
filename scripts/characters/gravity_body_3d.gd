@@ -108,6 +108,12 @@ func _get_head_y() -> float:
 	'''
 	return _collision_shape.global_position.y + get_height()*0.5
 
+# Public | Build con custom things.
+func set_collision_shape(shape: CollisionShape3D) -> void:
+	_collision_shape.queue_free()
+	_collision_shape = shape
+	add_child(_collision_shape)
+
 # Ready y physics process
 func _ready() -> void:
 	# El shape que se necesita si o si.

@@ -5,17 +5,18 @@ extends Marker3D
 @export var init_looking_at_right: bool = false
 
 func spawn(
-	config_id: StringName, control_type: GlobalUtils.ControlType,
+	config_id: StringName, 
+	person_type: GlobalUtils.PersonType, control_type: GlobalUtils.ControlType,
 	player_id: GlobalUtils.PlayerId, npc_id: GlobalUtils.NPCId
-) -> PowerFighter:
+) -> Person:
 	'''
 	Instanciar un personaje en este punto, con el tipo e ID que indique quien llama
 	(normalmente el GameManager). El add_child es diferido, pero la referencia que se
 	devuelve ya es valida de inmediato, se puede guardar aunque el nodo todavia no
 	ande metido en el arbol.
 	'''
-	var power_fighter :PowerFighter = PowerFighterConfigurer.create(
-		config_id, control_type )
+	var power_fighter: Person = PersonConfigurer.create(
+		config_id, person_type, control_type )
 	
 	match control_type:
 		# El Player resuelve sus inputs y material según su ID.

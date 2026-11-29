@@ -1059,6 +1059,18 @@ func _clean_first_frame_of_event() -> void:
 	_first_frame_of_spawned_hitbox = false
 	_first_attack_frame = false
 
+func _collect_controller_input(delta: float, frame: FrameMotionSignals) -> void:
+	var input :MoveInput = _controller.get_input(delta, frame)
+	_move_left = input.move_left
+	_move_right = input.move_right
+	_move_up = input.move_up
+	_move_down = input.move_down
+	_walk = input.walk
+	_jump = input.jump
+	_attack = input.attack
+	_grab = input.grab
+	_shield = input.shield
+
 # _physics_process, vive en `Person`
 
 # Configuración pública

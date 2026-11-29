@@ -288,12 +288,13 @@ func _open_match_menu() -> void:
 		if not entry.is_random:
 			pool.append(entry)
 	var npc_count: int = 0
-	var fighters: Dictionary[int, PowerFighterData] = {}
+	var fighters: Dictionary[int, PersonData] = {}
 	for i: int in SLOT_COUNT:
 		var slot: SlotModel = _slots[i]
 		if slot.kind == SlotKind.EMPTY:
 			continue
-		var data: PowerFighterData = PowerFighterData.new()
+		var data: PersonData = PersonData.new()
+		data.type = GlobalUtils.PersonType.POWER_FIGHTER
 		var entry: CharacterCatalog.Entry = CharacterCatalog.get_entry(slot.fighter_id)
 		if entry == null or entry.is_random:
 			entry = pool.pick_random()
