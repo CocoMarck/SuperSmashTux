@@ -44,10 +44,15 @@ classDiagram
 	LivesManager ..> Person : track / respawn
 	GameManager o-- PersonSlots
 	PersonSlots *-- PersonData
-	GameManager ..> CameraFollow : crea y configura
+	GameManager ..> CameraFollow : crea, add_focus/remove_focus/shake
 	GameManager o-- CameraFollow
 	GameManager o-- MatchTime
 	GameManager o-- MatchCountdown
+	GameManager --> FightHud : set_hud
+	GameManager ..> FightHud : person_spawned/match_ended
+	FightHud ..> LivesManager : lives_changed/eliminated
+	FightHud ..> MatchTime : time_changed
+	FightHud ..> MatchCountdown : tick/finished
 ```
 
 ## Notas
@@ -57,9 +62,10 @@ classDiagram
 - `Fighter`: ataques (15 `FightMove`), grab (con `HitboxGrab` y lanzamiento), shield (con defensa y roll).
 - `PowerFighter`: doble salto y ataques de poder (`PowerAttacks`); el "tercer salto" es el ataque de poder hacia arriba (`jump_power`).
 - Rol por composición: `PersonController3D` (nodo hijo) → `PlayerController` (teclado) / `NpcController` (IA propia + `Area3D` de detección). Ver [nota-power-fighter-controller.md](nota-power-fighter-controller.md).
-- `GameManager` es **modular**: un concern por módulo en `scripts/match/`, sin que un módulo le pregunte a otro. Ver [nota-game-manager-modular.md](nota-game-manager-modular.md).
-- `GameManager` es el **nodo raíz del mapa**: cada mapa lo trae junto con `PlayArea`, `SpawnPoint1..4` y los nodos `LivesManager`, `MatchTime` y `MatchCountdown`. Las vidas las maneja `LivesManager`; el manager reemite sus señales.
+- `GameManager` es **modular**: un concern por módulo en `scripts/match/`; la presentación recibe
+  eventos o datos inyectados en vez de buscar estado ajeno. Ver [nota-game-manager-modular.md](nota-game-manager-modular.md).
+- `GameManager` es el **nodo raíz del mapa**: cada mapa lo trae junto con `PlayArea`, `SpawnPoint1..4` y los nodos `LivesManager`, `MatchTime` y `MatchCountdown`. Las vidas las maneja `LivesManager`; el manager expone solo `person_spawned` y `match_ended`, y conecta las señales de los módulos directo al HUD.
 - `GameManager` tiene un `PersonSlots` en memoria con un `PersonData` por slot. `PersonData` lleva `type: PersonType`, que decide la capa (`Person` / `Fighter` / `PowerFighter`) construida desde el prefab único. `CharacterMenu` lo llena antes de cambiar de escena; no hay respaldo si está vacío. Ver [nota-person-configurer.md](nota-person-configurer.md) y [nota-person-type-por-slot.md](nota-person-type-por-slot.md).
 - El reloj vive en `MatchTime` y la cuenta inicial en `MatchCountdown`. `GameManager` los arranca, escucha sus señales y decide el fin de la partida. Ver [nota-match-time.md](nota-match-time.md) y [nota-match-countdown.md](nota-match-countdown.md).
-- La migración de `GameManager` hacia `Person` ya es parcial: `_fighters` y `get_valid_fighters()` son `Dictionary[int, Person]`, `person_slots` pasa `slot.type` al `SpawnPoint`, y `LivesManager` administra `Person`. Queda deuda de naming y winner: las señales, `get_winner()` y `_end_match()` siguen tipadas `PowerFighter`, y los diccionarios de ganador mezclan tipos. Ver [nota-person-type-por-slot.md](nota-person-type-por-slot.md).
+- La migración de `GameManager` hacia `Person` quedó cerrada: `_persons` y `get_valid_persons()` son `Dictionary[int, Person]`, `person_slots` pasa `slot.type` al `SpawnPoint`, `get_winner() -> Person` y `_end_match(winner: Person)` son el cierre de la partida, y `_set_persons_frozen()` congela a los `Person`. `FightHud` registra `Person` por `person_spawned` y muestra escudo solo si es `Fighter`. La deuda real es que la selección normal solo produce `POWER_FIGHTER`; `MatchHUD` sigue en backlog. Ver [nota-person-type-por-slot.md](nota-person-type-por-slot.md) y [nota-fight-hud.md](nota-fight-hud.md).
 - Señales-objeto: `VerticalForceSignals`, `MoveSignals`, `MoveStates`, `JumpSignals`, `MoveInput` (RefCounted en `scripts/helpers/frame`).

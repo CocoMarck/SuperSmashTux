@@ -48,7 +48,7 @@
 ### `2026-08-28`
 > Aveces ando en modo automático, y pongo cosas redundantes
 
-- Arreglar Bug **FALTA**: hacer ataque con salto mientras `_holding_onto_the_ledge()`, sucede bug visual, porque se eleva first frame del ataque con salto y luego cancela. 
+- Bug de ataque saltarín en orilla **LISTO (reevaluado 2026-11-30)**: el caso de "hacer ataque con salto mientras `_holding_onto_the_ledge()`" ya no aplica tal como se describió; ver la entrada de orillas en `2026-11-29/30`.
 - Efecto visual al hacer movimientos especiales **FALTA**: Ejemplo: Moverse hacia abajo mas rápido. Al bajarse de plataforma.
 
 - `process_sound` **FALTA**: modulo que obtiene señales, para reproducir sonidos, sonido de pasos, de daño recibido, y etc.
@@ -70,12 +70,21 @@
 
 ### LISTO
 
+#### Cierre de migración a `Person`, HUD directo y orillas (`2026-11-29/30`)
+- Rename de la base de partida `PowerFighter` → `Person` **LISTO**: `GameManager`, `LivesManager`, `SpawnPoint`, `PersonConfigurer` y `FightHud` trabajan con `Person`; `get_winner()`, `_end_match()` y `_set_persons_frozen()` ya no tipan `PowerFighter`. Las señales y los diccionarios de winner también quedaron en `Person` (`2026-11-29/30`).
+- Señales de `GameManager` reducidas **LISTO**: solo quedan `person_spawned(person, slot, is_player, max_lives)` y `match_ended(winner: Person)`; vidas, tiempo y cuenta regresiva se conectan directo desde `LivesManager`, `MatchTime` y `MatchCountdown` (`2026-11-29/30`, `4d71e15`).
+- `FightHud` **LISTO**: se inyecta con `set_hud()`, ya no depende de `_game_manager`, toma `is_player` del signal, resuelve el nombre con `CharacterRegistry.display_name(person.id)` y pide escudo solo si `person is Fighter`. Se borró el fallback que descubría peleadores a mano y el filtro `PowerFighter` (`2026-11-29/30`, `4d71e15`).
+- Debug con `FIGHTER` **LISTO**: la partida de debug arma un slot `PersonType.FIGHTER`; el productor real en la selección sigue pendiente (`2026-11-30`).
+- Ledge grab y `hanging` **LISTO**: subir de orilla usa `_up_pressed or (_jump and _jump_count < _max_jumps)`; la flecha arriba siempre sirve y el salto solo si quedan saltos. La subida es salto sintético (`_first_jump_frame`, `_rising_without_jumping = false`) con anim y SFX de salto, aunque el impulso lo ponga `_ledge_grab()`; el SFX es deseado. `_get_move_states()` calcula `hanging`, `falling` lo excluye y `_build_frame()` lo reafirma para la IA (que lo ve un frame tarde por `_last_frame`) (`2026-11-29/30`).
+- `_air_jump_time` **LISTO**: `_move_anim()` vuelve a ponerlo en `0` en `falling` (el commit `4d71e15` lo había quitado) y `rising` también lo limpia; `states.jumping` nace de `_air_jump_time > 0`, así que el timer no se queda pegado al caer (`2026-11-30`).
+- Bug visual de ataque saltarín en orilla **LISTO (reevaluado)**: la entrada vieja del `2026-08-28` ya no aplica tal como estaba escrita; con `hanging` separado de `falling`, `Fighter` cancela el ataque mientras sigue colgado y la subida usa el salto sintético con anim/SFX esperados (`2026-11-30`).
+
 #### Vidas y slots sobre `Person` (`2026-11-28`, commits `e714c23` y `97e41da`)
 - `LivesManager` **LISTO**: administra `Person` en vez de `PowerFighter`: señales, diccionarios, `track()`/`get_lives()` y el respawn trabajan con `Person`, para futuros modos de juego (`2026-11-28`, `e714c23`).
 - `PersonConfigurer` **LISTO**: reemplaza a `PowerFighterConfigurer`; instancia el prefab base, aplica las configs por capa, asigna el controller y devuelve un `Person` ya armado (`2026-11-28`, `97e41da`).
 - `PersonData` / `PersonSlots` **LISTO**: reemplazan a `PowerFighterData` / `PowerFighterSlots`; el dato de un slot lleva `config_id`, `control`, `type`, `lives` e ids, y `person_slots` lo guarda por slot (`2026-11-28`, `97e41da`).
 - `PersonType` por slot **LISTO**: `GlobalUtils` suma `PERSON`, `FIGHTER` y `POWER_FIGHTER`; el tipo viaja en `PersonData` y decide qué capa construye el configurer desde un prefab único, sin duplicar controllers ni escenas (`2026-11-28`, `97e41da`). Detalle en [nota-person-type-por-slot.md](arquitectura/nota-person-type-por-slot.md).
-- `SpawnPoint` y `GameManager` **LISTO (parcial)**: el spawn devuelve `Person` y el manager pasa `config_id`, `type`, `control` e ids de cada slot; siguen deudas de naming y winner (`2026-11-28`, `97e41da`).
+- `SpawnPoint` y `GameManager` **LISTO**: el spawn devuelve `Person` y el manager pasa `config_id`, `type`, `control` e ids de cada slot; las deudas de naming y winner se cerraron el 29/30 con la migración total a `Person` (`2026-11-28`, `97e41da`; cierre en `4d71e15`).
 
 #### Lógica de `Person` / `Fighter` (`2026-11-28`, commit `97e41da`)
 - `Fighter._collect_controller_input()` **LISTO**: la capa de combate ya copia `attack`, `grab` y `shield` del `MoveInput` además de los 6 flags base; `PowerFighter` remata `power_attack` para completar los 10 (`2026-11-28`).
@@ -148,20 +157,16 @@
 
 #### `2026-11`
 
-- `GameManager` **FALTA**: naming y winner aún en `PowerFighter` (`get_winner()`, señales, `_determine_the_winner()` y métodos `_spawn_all_power_fighters()` / `_set_power_fighters_frozen()`), aunque ya trabaje con `Dictionary[int, Person]` (`2026-11-28`).
-- `FightHUD` **FALTA**: sigue filtrando `PowerFighter` al descubrir/registrar peleadores y leyendo `damage_percentage` / `get_shield_ratio()`, así que un slot `PERSON` o `FIGHTER` no se muestra bien (`2026-11-28`).
-- `PersonType.FIGHTER` **FALTA**: el configurer sabe construirlo, pero no hay productor real; la UI emite `POWER_FIGHTER` y el debug solo usa `PERSON`/`POWER_FIGHTER` (`2026-11-28`).
+- `PersonType.FIGHTER` **FALTA**: el configurer sabe construirlo y el debug ya lo usa, pero la selección sigue emitiendo `POWER_FIGHTER`; falta un productor real de `FIGHTER` en la selección (`2026-11-30`).
 - `PersonConfigurer` **KNOWN ISSUE**: `set_script()` para `PERSON`/`FIGHTER` desde el prefab de `PowerFighter` recrea el `script_instance` y puede reiniciar los `@export` de SFX; verificar audio y exportados después del cambio de capa (`2026-11-28`).
 - `Person` / `Fighter` **KNOWN ISSUE**: conviven pares de first frame (`_first_frame_on_floor` vs `_first_frame_on_foot`, y `_first_attack_frame` vs `_first_frame_of_spawned_hitbox`); decidir si se consolidan o se documentan como contrato (`2026-11-28`).
 - `Person._process_stun()` **KNOWN ISSUE**: confirmar que el flujo sin el `return` inmediato tras `_apply_heavy_hitstun()` siga siendo el deseado al mover hooks (`2026-11-28`).
 - `GravityBody3D.set_collision_shape()` **FALTA**: quedó sin llamadas; definir si se usa para colisiones por capa o si se elimina (`2026-11-28`).
 
 - `GameManager` **FALTA**: módulo de velocidad de juego (cámara lenta, freeze al golpe killer).
-- `GameManager` **FALTA**: módulo del HUD de partida.
+- `GameManager` **FALTA**: `MatchHUD`, puente entre las reglas y el `FightHud` para sacar el contrato de señales del manager.
 
-- `GameManager` **FALTA**: tratar `Person` (el papá) en vez de `PowerFighter`, para crecer a más modos de juego. Parcialmente superado por la migración a `Person` del `2026-11-28`; siguen el naming y el winner (`2026-11-28`).
-
-- SFX de movimiento **EN PROGRESO**: bandera `_first_jump_frame` (en `_move`) ya dispara el sonido de salto sin inferirlo de `last_force <= 0`; `_process_sound()` asigna `stream_*` y hace `play()`, pero sigue con `print` de placeholder. Falta decidir players fijos vs `AudioStreamLayerPlayer3D`. Ya hay 18 `.wav` y 5 randomizers; `whip_01/02/03.wav` son placeholders sin uso.
+- SFX de movimiento **EN PROGRESO**: bandera `_first_jump_frame` (en `_move` y en la subida de orilla) ya dispara el sonido de salto sin inferirlo de `last_force <= 0`; `_process_sound()` asigna `stream_*` y hace `play()`, pero sigue con `print` de placeholder. Falta decidir players fijos vs `AudioStreamLayerPlayer3D`. Ya hay 18 `.wav` y 5 randomizers; `whip_01/02/03.wav` son placeholders sin uso.
 
 - Known issues de SFX de ataque: en Tux siguen mudos `power_attack` y `air_power_attack`; el hit suena al spawnear hitbox y el escudo suena hit aunque bloquee (`2026-11-25`).
 

@@ -1,7 +1,7 @@
 # Clase: `Fighter`
 
 > Capa de combate de los peleadores: elige y ejecuta `FightMove`, spawnea hitboxes de daño, sostiene escudo/rodada y agarra/lanza a la víctima. Es hija de `Person` (`fighter.gd:1-2`) y base de `PowerFighter`; el rol (jugador/NPC) vive en un controller hijo, no en la herencia.
-> Verificado contra HEAD `97e41da` el 2026-11-28.
+> Verificado contra el working tree el 2026-11-30.
 > Rutas: `scripts/characters/fighter.gd`, `scripts/characters/person.gd`, `scripts/characters/power_fighter.gd`, `scripts/helpers/combat/fight_move.gd`, `scripts/helpers/characters/character_registry.gd`, `scripts/combat/hitbox_grab.gd`, `scripts/match/person_configurer.gd`, `scripts/ui/fight_hud.gd`, `docs/combate/nota-ataques.md`, `docs/combate/hitbox.md`, `docs/combate/normal-and-power-attacks-moves.md`, `docs/arquitectura/arquitectura-personajes.md`, `docs/arquitectura/nota-person-configurer.md`, `docs/arquitectura/nota-person-type-por-slot.md`.
 
 ## Resumen
@@ -18,13 +18,13 @@
 | `attacks: Attacks` | `fighter.gd:63` | Catálogo público de 15 `FightMove` del moveset normal. `PersonConfigurer` lo reemplaza por asignación directa solo si la instancia es `Fighter` o `PowerFighter` (`person_configurer.gd:50-51`, `person_configurer.gd:125`). Un slot `PERSON` no recibe este cfg. Los nombres están en [normal-and-power-attacks-moves.md](../combate/normal-and-power-attacks-moves.md). |
 | `get_shield_ratio()` | `fighter.gd:760` | API para el HUD (`fight_hud.gd:195`). Devuelve el escudo normalizado. |
 | `grabbing_person(p_person, p_hitbox_grab)` | `fighter.gd:821` | API invocada por `HitboxGrab` (`hitbox_grab.gd:54`) cuando conecta. Bloquea inputs de la víctima. |
-| `_attack`, `_grab`, `_shield` | `fighter.gd:20-22` | Los escribe el `_collect_controller_input()` propio de `Fighter` (`fighter.gd:1062-1072`), que agrega estos tres flags al copiado base de `Person` (`person.gd:1248-1255`). `PowerFighter` hereda esa copia y solo suma `power_attack` (`power_fighter.gd:155-166`). |
+| `_attack`, `_grab`, `_shield` | `fighter.gd:20-22` | Los escribe el `_collect_controller_input()` propio de `Fighter` (`fighter.gd:1062-1072`), que agrega estos tres flags al copiado base de `Person` (`person.gd:1261-1269`). `PowerFighter` hereda esa copia y solo suma `power_attack` (`power_fighter.gd:155-166`). |
 | `grabbed` (heredado) | `person.gd:119` | Lo escribe el ciclo de grab de `Fighter` y lo leen `_cancel_attack()` y `_grabbing_move()`. |
 | `_current_attack` | `fighter.gd:58` | Estado interno, pero lo consume el hook `_init_power_attack_by_move()` en `PowerFighter` (`power_fighter.gd:143-153`). |
 
 ## Hooks y pipeline
 
-El `_physics_process` **sigue en `Person`** (`person.gd:1262-1301`). `Fighter` no lo redefine: se cuelga de los hooks que `Person` deja `pass`/vacíos (`person.gd:1213-1245`). El orden real es controller → frame → acciones → daño → cancelación → visual → animación → first frames → efectos → sonido → commit.
+El `_physics_process` **sigue en `Person`** (`person.gd:1275-1314`). `Fighter` no lo redefine: se cuelga de los hooks que `Person` deja `pass`/vacíos (`person.gd:1226-1258`). El orden real es controller → frame → acciones → daño → cancelación → visual → animación → first frames → efectos → sonido → commit.
 
 Sobrescrituras presentes en `Fighter`:
 
@@ -60,7 +60,7 @@ Hook propio para la extensión: `_init_power_attack_by_move(direction_buffered, 
 - **Shield / blockstun / pushback / regeneración**: `_with_shield()` (`fighter.gd:766`) define cuándo está activo; `_shield_defence()` (`fighter.gd:737`) anula daño y cobra duración; `_shield_blockstun_active()` (`fighter.gd:671`) y `_apply_shield_pushback()` (`fighter.gd:748`) gobiernan el bloqueo; `_shield_regeneration()` (`fighter.gd:674`) y `_shield_move()` (`fighter.gd:693`) manejan desgaste y recarga.
 - **Roll**: `_roll_move()` (`fighter.gd:781`) elige forward/backward, cobra escudo y da inmunidad a daño y colisión de cuerpo (`fighter.gd:799-812`); `_rolling()` (`fighter.gd:778`) y `_roll_anim()` (`fighter.gd:814`) son sus consultas/visual.
 - **Grab / lanzamiento**: `_grab_move()` (`fighter.gd:641`) spawnea `HitboxGrab` en el piso; `grabbing_person()` (`fighter.gd:821`) coloca a la víctima; `_grabbing_move()` (`fighter.gd:860`) cancela el agarre o llama `set_thrown_move()` (`person.gd:819`) al presionar dirección.
-- **Prioridad de animaciones**: `_not_normal_move_anim()` (`fighter.gd:1011-1041`) decide en orden hitstun, heavy hitstun, KO, grabbed, hard landing, orilla, ataque, roll, grab y escudo; si nada aplica, `Person` usa la anim de movimiento (`person.gd:1125-1126`).
+- **Prioridad de animaciones**: `_not_normal_move_anim()` (`fighter.gd:1011-1041`) decide en orden hitstun, heavy hitstun, KO, grabbed, hard landing, orilla, ataque, roll, grab y escudo; mientras sigue colgado, la rama de orilla (`fighter.gd:1023-1024`) gana al ataque y `_cancel_action()` lo anula (`fighter.gd:989-1003`). Al subir, la orilla se suelta y el `_first_jump_frame` sintético manda anim/SFX de salto. Si nada aplica, `Person` usa la anim de movimiento (`person.gd:1138-1139`).
 - **SFX de ataque**: `_attack_sounds()` (`fighter.gd:1046`) usa `fight_moves_with_simple_sound` en `_first_attack_frame` y `fight_moves_with_hitspawn_sound` en `_first_frame_of_spawned_hitbox`, ambos con `stream_attack`.
 
 ## First frames locales
@@ -72,7 +72,7 @@ Hook propio para la extensión: `_init_power_attack_by_move(direction_buffered, 
 | `_first_attack_frame` | `fighter.gd:325` | `fighter.gd:552` (`_attack_count == 0`) | `fighter.gd:948` y `fighter.gd:1060` |
 | `_first_frame_of_spawned_hitbox` | `fighter.gd:326` | `fighter.gd:620` | `fighter.gd:949` y `fighter.gd:1059` |
 
-`Person._process_first_frame_of_event()` (`person.gd:1145-1155`) calcula daño y `_first_frame_on_floor`; `_first_jump_frame` se calcula en `_move()` (`person.gd:583`) y `_air_jump_time` se inicializa en `_move_anim()` (`person.gd:689-691`). `_first_frame_on_foot` se prende en hard landing y get-up (`person.gd:841`, `person.gd:908`), se limpia al entrar a `_process_stun()` (`person.gd:1072`) y también se prende al terminar hitstun como `_first_frame_on_floor` (`person.gd:867`). Su `_clean_first_frame_of_event()` (`person.gd:1240-1245`) limpia los suyos. El hook de `Fighter` (`fighter.gd:1057-1060`) llama a `super()` y remata los dos flags de arriba. `floor` y `foot` no son sinónimos: el primero gobierna SFX de aterrizaje y el castigo de ataque saltarín, el segundo el game feel del salto. Cualquier refactor que centralice first frames tiene que contemplarlos.
+`Person._process_first_frame_of_event()` (`person.gd:1158-1168`) calcula daño y `_first_frame_on_floor`; `_first_jump_frame` se calcula en `_move()` (`person.gd:589`) y también lo prende la subida de orilla (`person.gd:314`), así que `_air_jump_time` se inicializa en `_move_anim()` (`person.gd:700-701`) en ambos caminos y luego se limpia en `rising`/`falling` (`person.gd:733-738`). El SFX de salto suena en `person.gd:1204-1206`. `_first_frame_on_foot` se prende en hard landing y get-up (`person.gd:841`, `person.gd:908`), se limpia al entrar a `_process_stun()` (`person.gd:1085`) y también se prende al terminar hitstun como `_first_frame_on_floor` (`person.gd:867`). Su `_clean_first_frame_of_event()` (`person.gd:1253-1258`) limpia los suyos. El hook de `Fighter` (`fighter.gd:1057-1060`) llama a `super()` y remata los dos flags de arriba. `floor` y `foot` no son sinónimos: el primero gobierna SFX de aterrizaje y el castigo de ataque saltarín, el segundo el game feel del salto. Cualquier refactor que centralice first frames tiene que contemplarlos.
 
 ## Invariantes
 

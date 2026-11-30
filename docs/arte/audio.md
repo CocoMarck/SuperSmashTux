@@ -21,7 +21,7 @@ Son **18** WAV: cinco categorías usadas con tres variantes cada una y un sexto 
 | Categoría | Cantidad | Archivos | Cuándo se dispara |
 |---|---|---|---|
 | Pasos | 3 | `step_01`, `step_02`, `step_03` | Al caminar, correr o caminar agachado (`walking`, `running`, `crouch_move`). |
-| Salto | 3 | `jump_01`, `jump_02`, `jump_03` | Primer frame de salto, tanto desde el piso como en el aire (incluye el doble salto de `PowerFighter`). |
+| Salto | 3 | `jump_01`, `jump_02`, `jump_03` | Primer frame de salto, tanto desde el piso como en el aire (incluye el doble salto de `PowerFighter`). También al subir de orilla con `Person._ledge_grab()`: ahí se prende `_first_jump_frame = true`, así que el SFX de salto es esperado. |
 | Caída | 3 | `land_01`, `land_02`, `land_03` | Primer frame al tocar el piso tras venir del aire. No debe dispararse mientras el personaje recibe daño. |
 | Ataque | 3 | `attack_01`, `attack_02`, `attack_03` | `Fighter`: first frame de `fight_moves_with_simple_sound` o primer frame de hitbox de `fight_moves_with_hitspawn_sound`. Siempre `stream_attack`. |
 | Golpe recibido | 3 | `hit_01`, `hit_02`, `hit_03` | Primer frame de daño vía `set_damage(dmg, dir)`. No es el sonido del ataque que pega. |

@@ -2,7 +2,7 @@
 
 > **Implementado** al 2026-11-16. `PlayerController` y `NpcController` ya funcionan en partida, la
 > limpieza menor está hecha y la prueba 1 player + 1 NPC pasó (ver [../ia/nota-ai-npc.md](../ia/nota-ai-npc.md)).
-> Verificado contra el working tree el 2026-11-16; matizado el 2026-11-28 contra HEAD `97e41da`.
+> Verificado contra el working tree el 2026-11-30; antes, contra HEAD `97e41da` el 2026-11-28.
 > Rutas: `scripts/controllers/person_controller_3d.gd`, `scripts/controllers/player_controller.gd`,
 > `scripts/controllers/npc_controller.gd`, `scripts/helpers/frame/move_input.gd`,
 > `scripts/helpers/frame/jump_signals.gd`, `scripts/characters/person.gd`,
@@ -137,8 +137,9 @@ func _process_controller(delta: float, frame: FrameMotionSignals) -> void:
 ```
 
 - El controller se **agrega como hijo** desde el setter (encapsula reemplazo y lifetime).
-- `Person` **copia** el `MoveInput` a sus propios bools (la base copia 6). `PowerFighter` sobreescribe
-  `_collect_controller_input` para copiar también `attack`, `grab`, `shield` y `power_attack`.
+- `Person` **copia** el `MoveInput` a sus propios bools (la base copia 6). `Fighter` sobreescribe
+  `_collect_controller_input` para agregar `attack`, `grab` y `shield` (`fighter.gd:1062-1072`);
+  `PowerFighter` hereda esa copia y solo suma `power_attack` (`power_fighter.gd:155-166`).
 - `_physics_process` corre `_process_controller(delta, _last_frame)` **al inicio**, antes de
   `_build_frame()`.
 - Los hooks viejos `_collect_input()` y `_process_ai()` ya se borraron (2026-11-16): el controller
@@ -179,7 +180,7 @@ El controller no ve al person, así que estos datos que hoy `npc.gd` tomaba de `
 | `global_position` | Detección de plataformas/personas | **Resuelto**: el controller es `Node3D` y su `Area3D` cuelga de él |
 | `_jump_count`, `_max_jumps` | Decidir salto turbo (`count >= max`) | **Resuelto**: `frame.jump_signals.count` / `.max` |
 | `jump_impulse`, `fall_acceleration` | Calcular altura de salto | **Resuelto**: `frame.jump_signals.impulse` / `.fall_acceleration` |
-| `_holding_onto_the_ledge()` | Detección de orilla | **LISTO**: `frame.move_states.hanging` |
+| `_holding_onto_the_ledge()` | Detección de orilla | **LISTO**: `frame.move_states.hanging`, reafirmado en `_build_frame()` (`person.gd:1047`); la IA lo ve con un frame de retraso porque lee `_last_frame` |
 
 `JumpSignals` (`scripts/helpers/frame/jump_signals.gd`) cuelga de `FrameMotionSignals` y lo llena
 `Person._build_frame`. Detalle en [../ia/nota-ai-npc.md](../ia/nota-ai-npc.md).
@@ -190,8 +191,12 @@ El controller no ve al person, así que estos datos que hoy `npc.gd` tomaba de `
 `jumping`, `falling`, ...). Estar colgado de una orilla es un estado más de esos (hoy
 `_holding_onto_the_ledge()` ya se usa para animar en `_not_normal_move_anim`), así que encaja ahí y
 deja a `FrameMotionSignals` solo con sub-objetos, sin un bool suelto rompiendo el patrón.
-**LISTO**: la orilla viaja en `MoveStates.hanging` — la llena `Person._build_frame` y la lee
-`NpcController.get_input()`. El bool temporal `FrameMotionSignals.holding_onto_the_ledge` se borró.
+ **LISTO**: la orilla viaja en `MoveStates.hanging` — `_get_move_states()` lo calcula
+ (`person.gd:633`), `falling` lo excluye (`person.gd:643`), `_build_frame()` lo reafirma
+ (`person.gd:1047`) y lo lee `NpcController.get_input()`. El bool temporal
+ `FrameMotionSignals.holding_onto_the_ledge` se borró. Como el controller recibe `_last_frame`,
+ el estado le llega un frame tarde: al subir o soltar la orilla, el recovery decide con el valor
+ del frame anterior. Es consecuencia del orden del pipeline, no un fallo del controller.
 
 ## Decisiones tomadas
 
@@ -234,9 +239,10 @@ deja a `FrameMotionSignals` solo con sub-objetos, sin un bool suelto rompiendo e
 | Archivo | Cambio |
 |---|---|
 | `scripts/match/person_configurer.gd` | `PLAYER` -> `person.controller = PlayerController.new()`; `NPC` -> `NpcController.new()`; `NONE` -> `pass`. Sin `POWER_FIGHTER_SCRIPT`. `set_script(Fighter)` / `set_script(Person)` solo para capa (`:43,72`) |
-| `scripts/match/spawn_point.gd` | `power_fighter.controller.player_id = player_id` |
-| `scripts/match/lives_manager.gd` | `power_fighter.controller is PlayerController` |
-| `scripts/ui/fight_hud.gd` | `power_fighter.controller is PlayerController` |
+| `scripts/match/game_manager.gd` | `set_hud()` inyecta el HUD y conecta sus handlers a `person_spawned`/`match_ended` y a las señales de `LivesManager` / `MatchTime` / `MatchCountdown` (`:246-271`) |
+| `scripts/match/spawn_point.gd` | `person.controller.player_id = player_id` / `.npc_id = npc_id` (`:24`, `:27`) |
+| `scripts/match/lives_manager.gd` | Administra `Person` y lee `person.controller` solo para los ids de jugador/NPC (`:110-114`) |
+| `scripts/ui/fight_hud.gd` | `PersonEntry` con `person: Person`; toma `is_player` del signal `person_spawned`, sin inspeccionar `controller` (`:112`, `:232`); escudo solo si `person is Fighter` (`:156-159`) |
 | `prefabs/standard_power_fighter.tscn` | Root con `script = power_fighter.gd` para que existan los `@export` |
 | `scripts/characters/person.gd` | `controller` (nodo hijo) + `_collect_controller_input`/`_process_controller`; `_build_frame` llena `jump_signals` y `move_states.hanging` |
 | `scripts/helpers/frame/jump_signals.gd` | `JumpSignals` nuevo; colgado de `FrameMotionSignals` |

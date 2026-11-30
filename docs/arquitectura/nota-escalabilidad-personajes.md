@@ -1,6 +1,6 @@
 # Nota: Escalabilidad de personajes
 
-> Qué tan fácil es sumar personajes con la arquitectura actual: qué funciona, qué estorba y una propuesta (**parcialmente implementada**; revisado al 2026-11-28 contra HEAD `97e41da`). La jerarquía de clases vive en [arquitectura-personajes.md](arquitectura-personajes.md); el sistema de ataques en [nota-ataques.md](../combate/nota-ataques.md); el hitbox en [hitbox.md](../combate/hitbox.md); los nombres de animación en [asset-personaje.md](../arte/asset-personaje.md).
+> Qué tan fácil es sumar personajes con la arquitectura actual: qué funciona, qué estorba y una propuesta (**parcialmente implementada**; actualizado al 2026-11-30 contra HEAD `916aa7c`). La jerarquía de clases vive en [arquitectura-personajes.md](arquitectura-personajes.md); el sistema de ataques en [nota-ataques.md](../combate/nota-ataques.md); el hitbox en [hitbox.md](../combate/hitbox.md); los nombres de animación en [asset-personaje.md](../arte/asset-personaje.md).
 >
 > Rutas cortas: `scripts/characters/` (`person.gd`, `fighter.gd`, `power_fighter.gd`), `scripts/controllers/` (`player_controller.gd`, `npc_controller.gd`), `scripts/match/spawn_point.gd`, `scripts/match/person_configurer.gd`, `scripts/helpers/combat/` (`attacks.gd`, `power_attacks.gd`, `fight_move.gd`, `hitbox_move.gd`), `scripts/combat/hitbox_damage.gd`. Líneas verificadas el 2026-11-07; rol migrado a controllers el 2026-11-16; `PersonType` por slot y `PersonConfigurer` el 2026-11-28.
 
@@ -54,18 +54,19 @@
 - Un modelo nuevo debe traer esos nombres exactos (lista en [asset-personaje.md](../arte/asset-personaje.md), sección Animaciones). Si falta uno, ese doc advierte que puede romperse.
 - *Efecto:* es una ventaja para variantes (cambiar de modelo no toca código) y un límite para personajes con animaciones distintas.
 
-### 7. `GameManager` acoplado a `PowerFighter` — **PARCIALMENTE RESUELTO (2026-11-28)**
+### 7. `GameManager` acoplado a `PowerFighter` — **RESUELTO (2026-11-30)**
 
-- El lineup, las vidas y el fin de partida del `GameManager` asumían `PowerFighter`. Hoy `LivesManager` administra `Person`, `_fighters` y `get_valid_fighters()` son `Dictionary[int, Person]`, `person_slots` guarda `PersonData` con `type` y el `SpawnPoint` recibe ese tipo. El manager ya opera sobre **`Person`** en buena parte del flujo.
-- *Deuda residual:* las señales y `get_winner()`/`_end_match()` siguen tipadas `PowerFighter`, los datos de ganador mezclan tipos, `FightHUD` filtra `PowerFighter` y `PersonType.FIGHTER` no tiene productor real en la UI. Ver [nota-person-type-por-slot.md](nota-person-type-por-slot.md).
-- *Por qué pesa:* un modo nuevo que no sea pelea todavía tendría que fingir ser `PowerFighter` en el HUD y al decidir el ganador, aunque el resto del flujo ya acepte `Person`.
+- El lineup, las vidas y el fin de partida ya operan sobre `Person`: `LivesManager` administra `Person`, `_persons` y `get_valid_persons()` son `Dictionary[int, Person]`, `person_slots` guarda `PersonData` con `type`, `get_winner() -> Person` y `_end_match(winner: Person)` cierran la partida con `match_ended(winner: Person)`, y `FightHud` registra `Person` por `person_spawned`.
+- *Estado del HUD:* no filtra `PowerFighter`; lee daño de `Person` y pide escudo solo si la instancia es `Fighter`. Ver [nota-fight-hud.md](nota-fight-hud.md).
+- *Deuda real, ya no de tipado:* la selección normal sigue emitiendo solo `POWER_FIGHTER` (`character_menu.gd:297`), aunque el debug ya ejerce `FIGHTER` y el configurer sabe construir `PERSON`. `MatchHUD` sigue en backlog. Ver [nota-person-type-por-slot.md](nota-person-type-por-slot.md).
+- *Por qué pesa:* un modo nuevo que no sea pelea ya puede producir `Person` sin fingir ser `PowerFighter`; lo que falta es que la UI ofrezca otras capas y que exista un HUD de resultado dedicado.
 
 ## Dificultad hoy
 
 | Caso | Dificultad | Por qué |
 |---|---|---|
 | Variante: mismo rig, otro modelo y/o números | Fácil/medio | Con el mismo moveset basta el modelo con los nombres exactos. Con números propios hace falta una subclase, y ahí choca el problema 4: hoy todos comparten el catálogo de la clase base |
-| Personaje realmente distinto (moveset, poderes, mecánicas) | Medio/difícil | Copiar o reescribir ~370 líneas, slots fijos, `PlayerX`/`NPCX`, mecánicas nuevas en `Fighter` |
+| Personaje realmente distinto (moveset, poderes, mecánicas) | Medio/difícil | Copiar o reescribir ~370 líneas, slots fijos y mecánicas nuevas en `Fighter`; el rol ya es por composición |
 
 ## Propuesta (NO implementada)
 
@@ -93,6 +94,7 @@ flowchart LR
 
 - [arquitectura-personajes.md](arquitectura-personajes.md): jerarquía `Person` → `Fighter` → `PowerFighter`.
 - [nota-person-type-por-slot.md](nota-person-type-por-slot.md): cómo `PersonData.type` elige la capa desde el prefab único.
+- [nota-fight-hud.md](nota-fight-hud.md): qué consume el HUD y por qué ya no depende de `PowerFighter`.
 - [nota-ataques.md](../combate/nota-ataques.md): cómo se elige y ejecuta un ataque.
 - [hitbox.md](../combate/hitbox.md): construcción y ciclo de vida del hitbox.
 - [asset-personaje.md](../arte/asset-personaje.md): nombres de animación fijos.

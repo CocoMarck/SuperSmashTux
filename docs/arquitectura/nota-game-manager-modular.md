@@ -26,12 +26,14 @@ tenía que saber de-effects para que la cámara pudiera preguntar.
 
 ## La regla
 
-**Un módulo, un concern. Nadie consulta a nadie: se avisan con señales.**
+**Un módulo, un concern. La presentación se avisa con señales, no va a buscar estado ajeno.**
 
 - El manager **arma** los módulos y les inyecta lo que necesitan. No es dueño de su estado.
-- Un módulo **nunca** consulta a otro módulo. Si necesita saber algo, pregunta con una señal.
-- Lo que es **regla** vive en el manager. Lo que es **presentación** (cámara, sonido, comentarista)
-  vive en su propio módulo y **escucha** eventos de la partida.
+- Los módulos de presentación (**cámara, HUD, sonido, comentarista**) no consultan al manager ni
+  recorren el árbol para encontrar peleadores: reciben eventos o datos inyectados.
+- El manager sí consulta lo mínimo para aplicar reglas: `LivesManager.get_lives()` para desempatar y
+  el límite de `MatchTime` al inyectar el HUD.
+- Lo que es **regla** vive en el manager.
 
 La prueba de que un módulo está bien separado: se le puede quitar y **las reglas de la partida no
 cambian**. Nada de reglas depende de que la cámara exista.
@@ -45,7 +47,7 @@ cambian**. Nada de reglas depende de que la cámara exista.
 | Vidas | `LivesManager` | vidas, muerte por salir del `PlayArea`, respawn y eliminación | **LISTO** |
 | Reloj | `MatchTime` | tiempo límite o transcurrido; avisa cada segundo y al agotarse | **LISTO** |
 | Cuenta inicial | `MatchCountdown` | 3-2-1 previo a la pelea; no congela ni muestra letrero | **LISTO** |
-| Encuadre | `CameraFollow` | sigue a los peleadores, zoom, temblor al morir alguien (escucha `lives_changed`) | **LISTO** |
+| Encuadre | `CameraFollow` | sigue a los peleadores por focus explícito, zoom y temblor que pide el manager | **LISTO** |
 | Colocación | `SpawnPoint` | instancia peleadores configurados | **LISTO** |
 | Config de persona | `PersonConfig` | `RefCounted` con identidad, model/offset, momentum, movimiento, salto, intervals y `air_jump_duration` | **LISTO** |
 | Registro de personajes | `CharacterRegistry` | helper (no nodo): lee `identities.cfg`, valida ids y expone `playable_ids()` / `display_name()` | **LISTO** |
@@ -62,8 +64,9 @@ spawnea. Abrir `map1.tscn` directo desde el editor deja la partida sin peleadore
 
 `GameManager` instancia la `CameraFollow` desde el prefab `prefabs/camera_follow.tscn` (igual que
 `SpawnPoint` hace con los peleadores), le asigna el `PlayArea` como `camera_area` antes del `add_child`,
-y la cuelga de sí mismo. El fov y la distancia inicial se ajustan en la `Camera3D` hija del prefab. La cámara **ya no tiene** referencia al manager, y el
-mapa quedó sin nodos de cámara: sus únicas dependencias son `PlayArea` y 4 spawn points.
+y la cuelga de sí mismo. El fov y la distancia inicial se ajustan en la `Camera3D` hija del prefab.
+La cámara **ya no tiene** referencia al manager, y el mapa quedó sin nodos de cámara: la cámara
+depende solo de `camera_area` y del focus que le manda el manager.
 
 ## `LivesManager` — vidas, respawn y eliminación
 
@@ -76,7 +79,14 @@ Vive en `scripts/match/lives_manager.gd` y es un **nodo hijo del mapa** (`LivesM
 - **Señales**: `lives_changed`, `eliminated` (antes del `queue_free`), `respawned` y `deaths_resolved(remaining)`. Siguen con nombres del pasado, pero en el flujo de vidas tipan y emiten `Person`.
 - **Consulta**: `get_lives(person) -> int` expone las vidas restantes para que `GameManager` pueda desempatar al agotarse el tiempo. Los diccionarios internos (`_lives`, `_respawn_position`, `_death_position`) usan `Person` como llave.
 
-El `GameManager` **reemite** `lives_changed` y `power_fighter_eliminated` para conservar el contrato del HUD (nombre viejo, dato `Person`), y con `deaths_resolved` decide el fin de la partida. Los peleadores siguen siendo **hijos directos del `GameManager`** porque la cámara y el HUD los descubren como hermanos; `LivesManager` solo los saca del árbol y los vuelve a meter durante el respawn.
+El `GameManager` expone solo `person_spawned(person, slot, is_player, max_lives)` y
+`match_ended(winner: Person)`. En `_connect_hud_signals()` conecta directo al HUD las señales de
+`LivesManager`, `MatchTime` y `MatchCountdown`; no reemite nada y ya no tiene señales
+`lives_changed`, `person_eliminated`, `countdown_tick`, `fight_announced`, `match_started` ni
+`match_time_changed`. Con `deaths_resolved` decide el fin de la partida. Los peleadores siguen siendo
+**hijos directos del `GameManager`**, pero nadie los descubre por el árbol: la cámara recibe
+`add_focus()` / `remove_focus()` y el HUD registra cada `Person` con `person_spawned`.
+`LivesManager` solo los saca del árbol y los vuelve a meter durante el respawn.
 
 ## `MatchTime` — reloj de la partida
 
@@ -126,36 +136,41 @@ propiedad (`person_slots`); **no** se cuelga del árbol.
 - `get_slots()`: devuelve el diccionario completo. A diferencia de una lista compactada, conserva el
   id de cada slot.
 
-`CharacterMenu` escribe con `set_slot(i, data)` y `GameManager._spawn_all_power_fighters()` (nombre
-viejo, deuda de naming) lee con `has_slot(i)` + `get_slot(i)` y pasa `slot.type` al `SpawnPoint`.
-Deuda conocida: `FightHud` filtra `PowerFighter`, así que un slot `PERSON` o `FIGHTER` no se muestra
-bien. Ver [nota-person-type-por-slot.md](nota-person-type-por-slot.md).
+`CharacterMenu` y el debug de `MainMenu` escriben con `set_slot(i, data)`; `GameManager._spawn_all_persons()`
+lee con `has_slot(i)` + `get_slot(i)` y pasa `slot.type` al `SpawnPoint`. `FightHud` ya registra
+cualquier `Person` por `person_spawned` y muestra escudo solo si la instancia es `Fighter`. La deuda
+real está aguas arriba: la selección normal siempre emite `POWER_FIGHTER`. Ver
+[nota-person-type-por-slot.md](nota-person-type-por-slot.md).
 
 ## Módulos que faltan
 
 ### `CameraManager` — pendiente
 
-La costura del temblor ya se cortó: el `GameManager` ya no llama `shake()`. Al crear la cámara
-conecta su señal `lives_changed` a `CameraFollow.on_power_fighter_died`, y la cámara decide el
-efecto (hoy tiembla `shake_duration_ms`, export del prefab). El manager no sabe qué es un temblor.
+La cámara ya no busca al manager ni conecta `lives_changed`: `GameManager` la crea desde el prefab,
+le asigna `camera_area`, la cuelga de sí mismo y le pasa los peleadores con `add_focus(person)` al
+spawnear y `remove_focus(person)` al eliminar. Cuando muere alguien, el manager llama
+`_camera_follow.shake(shake_duration_ms)` desde `_on_lives_changed()`; el manager sabe cuánto dura
+el efecto, y la cámara decide cómo se ve (`shake_strength` es export suyo).
 
-Lo que queda: el `CameraFollow` todavía mezcla **encuadre** (seguir peleadores, rect, distancia) y
+Lo que queda: `CameraFollow` todavía mezcla **encuadre** (seguir focus, rect, distancia) y
 **efectos** (el temblor). Si los efectos crecen (flash, zoom dramático al último KO), conviene
-sacarlos a un `CameraManager` que escuche las mismas señales, sin tocar el manager.
+sacarlos a un `CameraManager` que reciba las mismas órdenes, sin tocar el manager.
 
-Otra dependencia implícita: la cámara encuentra a los peleadores porque es hija del `GameManager`
-(busca entre los hijos de su padre). Cortarla implicaría pasarle los peleadores con
-`power_fighter_spawned` / `power_fighter_eliminated`.
+Ya no hay dependencia implícita por el árbol: la cámara no recorre hermanos ni busca peleadores. El
+focus es explícito, y ese contrato `add_focus` / `remove_focus` es la costura a conservar.
 
 También falta recuperar lo que se perdió al simplificar: **encuadrar el punto de muerte** mientras
-el peleador espera su respawn (`get_pending_respawn_positions()` del manager viejo, eliminado). Hoy `LivesManager` guarda `_death_position` (posición donde cayó cada peleador), pero todavía no lo usa nadie; es el dato que necesita el efecto de cámara.
+el peleador espera su respawn (`get_pending_respawn_positions()` del manager viejo, eliminado). Hoy
+`LivesManager` guarda `_death_position` (posición donde cayó cada peleador), pero todavía no lo usa
+nadie; es el dato que necesita el efecto de cámara.
 
 ### `TalkerManager` — pendiente (el comentarista)
 
 El comentarista es el consumidor más claro del principio, porque **no toca las reglas**: solo
 observa y comenta. Debería ser un módulo que escucha eventos de la partida y decide qué decir.
 
-Eventos que le sirven (el `GameManager` ya emite señales y reemite las de `LivesManager`; el comentarista solo tendría que escucharlas):
+Eventos que le sirven (el `GameManager` emite `person_spawned` / `match_ended` y conecta las señales
+de los módulos al HUD; el comentarista tendría que escuchar a quien corresponda):
 
 - muerte de alguien (y a quién le quedan cuántas vidas)
 - último KO de la partida
@@ -184,21 +199,30 @@ muerte por `hp == 0` (que es la que dispararía el ragdoll) sigue pendiente.
 
 ### Otros que probablemente hagan falta
 
-- **`MatchHUD`**: puente entre las reglas y el `FightHud`, para sacar del manager el contrato de señales.
+- **`MatchHUD`** (backlog): puente entre las reglas y el `FightHud`, para sacar del manager el
+  contrato de conexiones. Hoy las señales se conectan en `GameManager._connect_hud_signals()`.
 - **`GameSpeed`**: cámara lenta o freeze al dar un golpe killer.
-- **Nombre visible en HUD/menu (decisión actual)**: `Person` guarda solo `id`; el texto visible vive en `data/characters/identities.cfg` y sale por `CharacterRegistry.display_name()`. `CharacterCatalog` solo arma las entradas de selección de UI. `FightHUD` resuelve el nombre con `CharacterRegistry.display_name(power_fighter.id)` (`fight_hud.gd:269`). `character_name` ya salió del `.person.cfg` y solo queda como campo muerto en `PersonConfig`. No declarar `var name` en `Person` porque choca con `Node.name`.
+- **Nombre visible en HUD/menu (decisión actual)**: `Person` guarda solo `id`; el texto visible vive en `data/characters/identities.cfg` y sale por `CharacterRegistry.display_name()`. `CharacterCatalog` solo arma las entradas de selección de UI. `FightHud` resuelve el nombre con `CharacterRegistry.display_name(person.id)` (`fight_hud.gd:228-230`). `character_name` ya salió del `.person.cfg` y solo queda como campo muerto en `PersonConfig`. No declarar `var name` en `Person` porque choca con `Node.name`.
 - **`ScoreManager`** o similar: quién va ganando, para el HUD.
 - **`AudioManager`**: sonidos de golpe, muerte, KO. Mismo patrón que el comentarista.
 
-### Deuda de diseño: migración casi completa (winner / naming / HUD)
+### Estado actual: migración cerrada en manager y HUD
 
-El `GameManager` ya opera parcialmente sobre `Person`: `_fighters` y `get_valid_fighters()` son
-`Dictionary[int, Person]`, `person_slots` guarda `PersonData` con `type`, el `SpawnPoint` recibe
-`slot.type` y `LivesManager` administra `Person`. Lo que falta cerrar es el **naming** y el
-**ganador**: las señales siguen con nombres `power_fighter_*`, `match_ended`, `get_winner()` y
-`_end_match()` siguen tipadas `PowerFighter`, los diccionarios de desempate mezclan `Person` y
-`PowerFighter`, y `FightHud` filtra `PowerFighter` (un slot `PERSON`/`FIGHTER` no se muestra bien).
-Ver [nota-person-type-por-slot.md](nota-person-type-por-slot.md).
+`GameManager` ya opera sobre `Person` en todo el flujo: `_persons` y `get_valid_persons()` son
+`Dictionary[int, Person]`, `_spawn_all_persons()` reemplazó al viejo spawn, `_set_persons_frozen()`
+congela a los `Person`, `get_winner() -> Person` devuelve al ganador y `_end_match(winner: Person)`
+cierra la partida. Ya no existe `get_lives()` en el manager: las vidas las consulta `LivesManager`.
+Sus únicas señales son `person_spawned(person, slot, is_player, max_lives)` y
+`match_ended(winner: Person)`.
+
+`FightHud` ya no busca al manager ni filtra `PowerFighter`: registra cada `Person` por
+`person_spawned`, usa `is_player` del signal, muestra escudo solo si `person is Fighter` y resuelve
+el nombre con `CharacterRegistry.display_name(person.id)`. El contrato completo está en
+[nota-fight-hud.md](nota-fight-hud.md).
+
+Lo que queda es de **selección/backlog**, no de tipado: la selección normal solo produce
+`POWER_FIGHTER`, el debug usa `FIGHTER` y `POWER_FIGHTER` con el NPC comentado, y `MatchHUD` sigue
+en backlog. Ver [nota-person-type-por-slot.md](nota-person-type-por-slot.md).
 
 ## Cómo se documenta la modularidad
 

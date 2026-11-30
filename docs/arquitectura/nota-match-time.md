@@ -1,19 +1,19 @@
 # Nota: MatchTime — reloj de la partida
 
 > Implementado en `scripts/match/match_time.gd` como nodo hijo del mapa.
-> Reemplaza el nombre `MatchClock` de notas anteriores. Verificado el 2026-11-11.
+> Reemplaza el nombre `MatchClock` de notas anteriores. Verificado el 2026-11-30 contra HEAD `916aa7c`.
 
 ## Responsabilidad
 
 `MatchTime` es un módulo `Node` que **solo** cuenta el tiempo de la partida. No conoce vidas, daño
-ni ganador. `GameManager` lo configura, lo arranca, escucha sus señales y decide el ganador cuando
-recibe `time_out`.
+ni ganador. `GameManager` lo configura, lo arranca, escucha `time_out` y decide el ganador. El HUD
+escucha `time_changed` directo del módulo.
 
 Separación de responsabilidades:
 
 - `MatchTime`: cuánto falta o cuánto ha pasado, y avisar cuando se acaba el límite.
-- `GameManager`: cuándo arranca, cuándo se detiene y quién gana.
-- `FightHud`: solo pinta el número que recibe en `mm:ss`.
+- `GameManager`: cuándo arranca, cuándo se detiene y quién gana; además pasa la configuración al HUD.
+- `FightHud`: pinta el número que recibe en `mm:ss`, con el límite que le pasa `set_hud()`.
 - `LivesManager`: sigue siendo la fuente de las vidas restantes.
 - `MatchCountdown`: es otro módulo; el 3-2-1 previo no es parte del reloj.
 
@@ -43,13 +43,13 @@ física.
 
 ```mermaid
 flowchart LR
-    CM[CharacterMenu] -->|TIME_OPTIONS[time_index]| GM[GameManager]
-    GM -->|set_time_limit| MT[MatchTime]
-    GM -->|setup| MT
+    MM[MatchMenu] -->|set_time_limit| GM[GameManager]
+    MM -->|set_hud(hud)| GM
+    GM -->|setup| MT[MatchTime]
+    GM -->|setup(time_limit_minutes)| HUD[FightHud]
     CD[MatchCountdown] -->|finished| GM
     GM -->|start tras el letrero| MT
-    MT -->|time_changed| GM
-    GM -->|match_time_changed| HUD[FightHud]
+    MT -->|time_changed| HUD
     MT -->|time_out| GM
     GM -->|get_winner| END[match_ended]
 ```
@@ -58,17 +58,22 @@ flowchart LR
 
 - `MatchTime` vive como nodo hijo del mapa (`MatchTime` en `map1.tscn`), igual que `LivesManager` y
   `MatchCountdown`.
-- `CharacterMenu._start_match()` llama `level.set_time_limit(TIME_OPTIONS[time_index])` antes de
-  cambiar de escena (`scripts/ui/character_menu.gd:340`).
+- `MatchMenu._start_match()` arma el nivel y el HUD: llama `level.set_time_limit(TIME_OPTIONS[time_index])`
+  y `level.set_hud(hud)` antes de cambiar de escena (`scripts/ui/match_menu.gd:291-292`).
 - `GameManager.set_time_limit(minutes)` aplica el valor al nodo `MatchTime`. El manager ya no expone
   `time_limit_minutes` como propiedad propia.
-- `GameManager._ready()` conecta `time_changed` y `time_out`, y llama `MatchTime.setup()` para dejar
-  pintado el tiempo inicial.
+- `GameManager.set_hud(hud)` guarda el HUD, llama `hud.setup($MatchTime.time_limit_minutes)` y copia
+  `fight_sign_seconds`. El HUD guarda el límite como `_match_time_limit_minutes` para colorear el
+  cronómetro. Después, `_connect_hud_signals()` conecta `MatchTime.time_changed` directo a
+  `FightHud.on_time_changed()`.
+- `GameManager._ready()` conecta solo `time_out` y llama `MatchTime.setup()` para dejar pintado el
+  tiempo inicial.
 - El reloj no arranca hasta que termina la cuenta inicial y el letrero de ¡PELEA!, en
   `GameManager._on_countdown_finished()`. Si hubo cuenta, los peleadores estuvieron congelados
   durante la espera.
 - `GameManager._end_match()` detiene el reloj, congela al ganador y emite `match_ended`.
-- `FightHud` formatea el número recibido; no necesita saber si es restante o transcurrido.
+- `FightHud` formatea el número recibido con el límite que le pasó `set_hud()`; no necesita saber si
+  es restante o transcurrido.
 
 ## Fin de partida por tiempo
 
@@ -80,7 +85,7 @@ Cuando `MatchTime` emite `time_out`, `GameManager._on_time_out()` cierra la part
 3. Si empatan en vidas, gana quien tenga **menor `damage_percentage`**.
 4. Si siguen empatados, `get_winner()` devuelve `null` y `match_ended(null)` representa un empate.
 
-`get_valid_fighters()` devuelve una copia filtrada del roster para no exponer referencias muertas.
+`get_valid_persons()` devuelve una copia filtrada del roster para no exponer referencias muertas.
 `get_winner()` y `_determine_the_winner()` son públicos para que el HUD pueda consultar al ganador
 actual si lo necesita.
 

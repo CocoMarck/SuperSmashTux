@@ -1,6 +1,6 @@
 # Nota: PersonType por slot (un prefab para Person / Fighter / PowerFighter)
 
-> Verificado contra HEAD `97e41da` el 2026-11-28. Rutas: `scripts/helpers/global_utils.gd`,
+> Verificado contra HEAD `916aa7c` el 2026-11-30. Rutas: `scripts/helpers/global_utils.gd`,
 > `scripts/helpers/match/person_data.gd`, `scripts/ui/character_menu.gd`, `scripts/ui/main_menu.gd`,
 > `scripts/match/person_slots.gd`, `scripts/match/game_manager.gd`, `scripts/match/spawn_point.gd`,
 > `scripts/match/person_configurer.gd`, `prefabs/standard_power_fighter.tscn`,
@@ -38,12 +38,14 @@ flowchart LR
 1. La UI o el debug crean el `PersonData`: `CharacterMenu` (`scripts/ui/character_menu.gd:296-297`)
    fija `data.type = GlobalUtils.PersonType.POWER_FIGHTER` y `MatchMenu._start_match()` lo guarda con
    `level.person_slots.set_slot()` (`scripts/ui/match_menu.gd:285-296`). El debug de
-   `main_menu.gd:43-57` usa `PERSON` para el slot 2 y `POWER_FIGHTER` para el slot 3.
+   `main_menu.gd:45-59` usa `FIGHTER` para el slot 2 y `POWER_FIGHTER` para el slot 3; el slot de NPC
+   queda armado pero con el `set_slot()` comentado (`main_menu.gd:61-67`).
 2. `PersonSlots.set_slot()` (`scripts/match/person_slots.gd:11-17`) guarda ese `PersonData` por id de
    slot. No interpreta el tipo: solo valida que el `config_id` sea jugable.
-3. `GameManager._spawn_all_power_fighters()` (`scripts/match/game_manager.gd:79-88`) lee cada slot y
-   llama al `SpawnPoint` con `slot.config_id`, `slot.type`, `slot.control`, `slot.player_id` y
-   `slot.npc_id`.
+3. `GameManager._spawn_all_persons()` (`scripts/match/game_manager.gd:69-98`) lee cada slot y llama
+   al `SpawnPoint` con `slot.config_id`, `slot.type`, `slot.control`, `slot.player_id` y `slot.npc_id`.
+   Después registra el `Person` en `_persons`, lo pasa a `LivesManager.track()`, lo agrega al árbol,
+   emite `person_spawned` y lo registra como focus de la cámara.
 4. `SpawnPoint.spawn()` (`scripts/match/spawn_point.gd:7-19`) delega en
    `PersonConfigurer.create(config_id, person_type, control_type)` y después asigna el id del
    controller, la orientación inicial y la posición del marcador.
@@ -94,26 +96,24 @@ nueva de configuración y en la sección de deudas de abajo.
 - `LivesManager` ya administra `Person`: la documentación del módulo lo dice (`lives_manager.gd:7`), sus
   señales son `Person` (`:11-14`), sus diccionarios usan `Person` como llave (`:22-24`) y
   `track()` / `get_lives()` / `_handle_death()` trabajan con `Person` (`:36-41`, `:53`, `:62`).
-- `GameManager` quedó a medias en naming y winner: `_fighters` y `get_valid_fighters()` ya son
-  `Dictionary[int, Person]` (`game_manager.gd:43,108-118`), pero las señales siguen tipadas
-  `PowerFighter` (`:13-20`), `get_winner() -> PowerFighter` (`:168-177`) y `_determine_the_winner()`
-  hace casts a `PowerFighter` para comparar daño (`:144-162`). También quedaron los nombres
-  `_spawn_all_power_fighters()` y `_set_power_fighters_frozen()`.
-- `FightHUD` sigue filtrando `PowerFighter`: el descubrimiento hace `child as PowerFighter`
-  (`fight_hud.gd:119-125`), el registro y `_find_entry()` exigen `PowerFighter` (`:137-140`) y
-  `_update_entry()` lee `damage_percentage` y `get_shield_ratio()` (`:193-195`). Por eso un slot
-  `PERSON` o `FIGHTER` no se muestra bien. El nombre sí se resuelve con
-  `CharacterRegistry.display_name()` (`:268-269`).
+- `GameManager` ya cerró la migración: `_persons` y `get_valid_persons()` son
+  `Dictionary[int, Person]` (`game_manager.gd:33,107-117`), `_spawn_all_persons()` reemplazó al viejo
+  spawn (`:69-98`), `_set_persons_frozen()` congela a los `Person` (`:179-187`), y
+  `get_winner() -> Person` y `_end_match(winner: Person)` cierran la partida (`:167-176`,
+  `:194-205`). Sus únicas señales son `person_spawned(...)` y `match_ended(...)` (`:58-59`); ya no
+  hay `get_lives()` en el manager.
+- `FightHud` registra cualquier `Person` por `person_spawned`, sin descubrir hijos ni filtrar
+  `PowerFighter` (`fight_hud.gd:98-133`, `:232-233`). `is_player` viene del signal, el nombre sale de
+  `CharacterRegistry.display_name(person.id)` (`:228-230`) y el escudo solo se pide si
+  `person is Fighter` (`:156-159`). Ver [nota-fight-hud.md](nota-fight-hud.md).
 
 ## FALTA / deudas
 
-- **HUD con `Person`/`Fighter`**: cambiar el filtro y el tipado de `FightHUD` a `Person`, y hacer que
-  daño y escudo se consulten solo cuando la instancia los tenga.
-- **`get_winner` / señales aún tipadas `PowerFighter`**: `game_manager.gd:13-20,168` y
-  `fight_hud.gd:271-274,329`. Alinear también los nombres de métodos del `GameManager`.
-- **`PersonType.FIGHTER` sin productor real**: solo el configurer sabe construirlo
-  (`person_configurer.gd:42-43`); la UI siempre emite `POWER_FIGHTER` (`character_menu.gd:297`) y el
-  debug solo usa `PERSON`/`POWER_FIGHTER` (`main_menu.gd:45,53`). Falta un productor que lo ejercite.
+- **Selección normal con `FIGHTER`/`PERSON`**: manager y HUD ya los aceptan; `CharacterMenu` sigue
+  fijando `POWER_FIGHTER` (`character_menu.gd:297`). El debug ya ejerce `FIGHTER` con el NPC
+  comentado (`main_menu.gd:45-67`), pero la selección normal no ofrece esas capas.
+- **`MatchHUD`**: sigue en backlog; hoy `GameManager._connect_hud_signals()` conecta las señales al
+  `FightHud` (`game_manager.gd:246-262`). Ver [nota-fight-hud.md](nota-fight-hud.md).
 - **Riesgo `set_script` + `@export` de SFX**: `set_script` recrea el `script_instance` y puede
   reiniciar exportados, entre ellos los SFX de `person.gd:38-41` y `fighter.gd:8`. Hoy el prefab solo
   fija `id` (`standard_power_fighter.tscn:21`) y `_apply_person_config()` reaplica parte de los datos,
@@ -130,12 +130,11 @@ nueva de configuración y en la sección de deudas de abajo.
 - **`GravityBody3D.set_collision_shape()` sin llamadas**: está definido en
   `scripts/characters/gravity_body_3d.gd:112-115`, pero nadie lo invoca. Definir si se usa para
   personalizar colisiones por capa o si se elimina.
-- **Assert viejo en `person_slots.gd:13`**: el mensaje dice `Need PowerFighterData, not null.` aunque
-  el parámetro es `PersonData` (`:11`). Cambiar el texto, no la validación.
 
 ## Ver también
 
 - [nota-person-configurer.md](nota-person-configurer.md): decisiones de configuración y contrato de `.cfg`.
 - [nota-power-fighter-controller.md](nota-power-fighter-controller.md): rol por composición y el riesgo histórico de `set_script`.
 - [clase-person.md](clase-person.md): superficie y pipeline de `Person`.
+- [nota-fight-hud.md](nota-fight-hud.md): contrato del HUD con `Person`, `Fighter` y `PowerFighter`.
 - [uml-arquitectura.md](uml-arquitectura.md): jerarquía `Person` → `Fighter` → `PowerFighter`.

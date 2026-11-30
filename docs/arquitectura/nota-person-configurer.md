@@ -3,7 +3,7 @@
 > Cómo se separan tres decisiones independientes —quién controla, qué personaje es y qué capa de
 > capacidad se construye—, qué hace `PersonConfigurer`, cómo lo usa `SpawnPoint` y cómo reparte
 > `GameManager` las configuraciones.
-> Verificado el 2026-11-07; actualizado el 2026-11-28 contra HEAD `97e41da`. Rutas:
+> Verificado el 2026-11-07; actualizado el 2026-11-30 contra HEAD `916aa7c`. Rutas:
 > `scripts/helpers/global_utils.gd`, `scripts/helpers/match/person_data.gd`,
 > `scripts/helpers/characters/character_registry.gd`, `scripts/helpers/ui/character_catalog.gd`,
 > `data/characters/identities.cfg`, `scripts/match/person_slots.gd`,
@@ -285,12 +285,12 @@ plantilla activa, no una huérfana. `FighterConfig` sigue cubriendo ataques norm
 sonido; la separación ya no está diferida.
 
 `Person` guarda solo `id` (`person.gd:18`): es la identidad técnica. El texto visible ya no vive en
-el `.person.cfg`: sale de `data/characters/identities.cfg` vía `CharacterRegistry.display_name()`
-y `CharacterCatalog`. `FightHUD` resuelve el nombre con
-`CharacterRegistry.display_name(power_fighter.id)` (`fight_hud.gd:268-269`), no con
+el `.person.cfg`: sale de `data/characters/identities.cfg` vía `CharacterRegistry.display_name()`.
+`CharacterCatalog` solo arma las entradas de selección. `FightHud` resuelve el nombre con
+`CharacterRegistry.display_name(person.id)` (`fight_hud.gd:228-230`), no con
 `CharacterCatalog.get_entry_by_config_id()`: el catálogo no trae personajes ocultos. `PersonConfig.character_name`
-queda como campo muerto por limpiar. Sigue abierto el filtro de `FightHUD` a `PowerFighter`, documentado
-en [nota-person-type-por-slot.md](nota-person-type-por-slot.md).
+queda como campo muerto por limpiar. El HUD ya no filtra `PowerFighter`: registra cualquier `Person`
+por `person_spawned` y pide escudo solo si es `Fighter`. Ver [nota-fight-hud.md](nota-fight-hud.md).
 
 > `data/templates/name.person.cfg` ya usa secciones válidas (`[horizontal_movement]`,
 > `[vertical_movement]` y `[interval]`); es la base para copiar configs nuevas.
@@ -479,8 +479,8 @@ La selección de personaje (`ui/character_menu.tscn`, `scripts/ui/character_menu
 `MatchSetup` estático. `CharacterMenu._open_match_menu()` crea un `PersonData` por slot ocupado y
 fija `data.type = GlobalUtils.PersonType.POWER_FIGHTER` (`character_menu.gd:296-297`); se lo pasa a
 `MatchMenu`, y `MatchMenu._start_match()` lo guarda en el `PersonSlots` del nivel recién instanciado
-(`match_menu.gd:285-296`). El debug de `main_menu.gd:43-57` arma sus slots a mano con `PERSON` y
-`POWER_FIGHTER`.
+(`match_menu.gd:285-296`). El debug de `main_menu.gd:45-67` arma sus slots a mano con `FIGHTER` y
+`POWER_FIGHTER`; el slot de NPC queda con el `set_slot()` comentado.
 
 ```gdscript
 var data: PersonData = PersonData.new()
@@ -492,13 +492,15 @@ get_tree().change_scene_to_node(level)
 
 `PersonData` lleva `type`, `control`, `config_id`, `lives`, `player_id` y `npc_id`
 (`person_data.gd:4-11`). `GameManager` crea `person_slots` como `PersonSlots.new()`
-(`game_manager.gd:59`) y `_spawn_all_power_fighters()` recorre `SpawnPoint1..4`. Para cada slot:
+(`game_manager.gd:49`) y `_spawn_all_persons()` recorre `SpawnPoint1..4` (`game_manager.gd:69-98`).
+Para cada slot:
 
 - Si `person_slots.has_slot(i)` es `false`, no se spawnea nada.
 - Si existe, `get_slot(i)` devuelve su `PersonData`.
 - `SpawnPoint.spawn()` recibe `config_id`, `slot.type`, `control`, `player_id` y `npc_id`
-  (`game_manager.gd:87-88`).
+  (`game_manager.gd:84-85`).
 - `LivesManager.track()` recibe un `Person` y las vidas de `data.lives`.
+- El `Person` se guarda en `_persons`, se agrega al árbol y se avisa con `person_spawned`.
 
 No hay respaldo de "2 Player + 2 NPC". Abrir `map1.tscn` directo desde el editor deja la partida sin
 peleadores porque `PersonSlots` está vacío.
@@ -535,9 +537,9 @@ Pasos implementados:
    `PersonType`. El configurador se encarga del resto.
 
 `PersonSlots.set_slot()` valida que `config_id` esté en `CharacterRegistry.is_playable()`
-(`person_slots.gd:11-17`). El mensaje del `assert` todavía dice `PowerFighterData` y debe actualizarse
-a `PersonData`. Para agregar un personaje nuevo hay que darlo de alta en `identities.cfg` (y crear su
-`.person.cfg`); ya no hay enum ni `CONFIG_OPTIONS` que tocar.
+(`person_slots.gd:11-17`) y que el dato no sea `null`; el `assert` dice
+`Need PersonData, not null.` (`person_slots.gd:13`). Para agregar un personaje nuevo hay que darlo de
+alta en `identities.cfg` (y crear su `.person.cfg`); ya no hay enum ni `CONFIG_OPTIONS` que tocar.
 
 El tiempo de partida también sale de la selección: `MatchMenu._start_match()` llama
 `level.set_time_limit(TIME_OPTIONS[time_index])` antes de cambiar de escena (`match_menu.gd:291`).
@@ -554,9 +556,10 @@ letrero de ¡PELEA! queda en `GameManager`. Ver [nota-match-time.md](nota-match-
   y decidir si eso vive en la config del personaje o se queda como color por slot.
 - **Id canónico (FALTA)**: hoy `person.id` sigue viniendo de `PersonConfig.id` del `.cfg`; debe pasar
   a tomarse del `config_id` para borrar `id` del cfg y `character_name` de la clase.
-- **Tipado aguas abajo (FALTA)**: `GameManager` y `FightHUD` aún tratan ganador y peleadores como
-  `PowerFighter`, y `PersonType.FIGHTER` no tiene productor real. Detalle y lista de deudas en
-  [nota-person-type-por-slot.md](nota-person-type-por-slot.md).
+- **Tipado aguas abajo (LISTO)**: `GameManager` y `FightHud` trabajan con `Person`; el HUD pide
+  escudo solo si es `Fighter`. Lo que falta es que la selección normal produzca capas distintas de
+  `POWER_FIGHTER` y que `MatchHUD` salga del backlog. Detalle en
+  [nota-person-type-por-slot.md](nota-person-type-por-slot.md) y [nota-fight-hud.md](nota-fight-hud.md).
 - **Ataques normales por cfg (LISTO)**: `FighterConfig`/`tux.fighter.cfg` cargan los 15 ataques
   normales y `_apply_fighter_config()` los aplica cuando `prefab is Fighter` (también en
   `POWER_FIGHTER`, por herencia).
@@ -575,17 +578,17 @@ letrero de ¡PELEA! queda en `GameManager`. Ver [nota-match-time.md](nota-match-
 | `scripts/helpers/ui/character_catalog.gd` | Nuevo: `Entry` con `config_id`, `display_name`, `glyph`, `is_random` y `model`; reemplaza al enum en la selección |
 | `data/characters/identities.cfg` | Nuevo: manifiesto global; hoy solo `[tux] name = "Tux"` |
 | `scripts/helpers/match/person_data.gd` | Datos de un slot: `type`, `control`, `config_id`, `lives`, `player_id` y `npc_id` |
-| `scripts/match/person_slots.gd` | Guarda `PersonData` por id de slot y valida `config_id` con `CharacterRegistry.is_playable()`; el texto del `assert` aún dice `PowerFighterData` |
+| `scripts/match/person_slots.gd` | Guarda `PersonData` por id de slot, valida `config_id` con `CharacterRegistry.is_playable()` y usa el `assert` `Need PersonData, not null.` |
 | `scripts/match/person_configurer.gd` | `create(config_id, person_type, control_type) -> Person`; carga configs por capa y usa `set_script` para `PERSON`/`Fighter`; deuda: `id` vía `PersonConfig.id` |
 | `scripts/helpers/characters/person_config.gd` | `RefCounted` con identidad, model/offset, momentum, movimiento, salto, intervals, `air_jump_duration` y `hanging_anim_offset`; `character_name` es campo muerto |
 | `scripts/helpers/characters/fighter_config.gd` | `RefCounted` con `fight_moves_with_simple_sound`, `fight_moves_with_hitspawn_sound` y `attacks: Attacks` |
 | `scripts/helpers/characters/power_fighter_config.gd` | `RefCounted` con `power_attacks: PowerAttacks` |
 | `scripts/match/spawn_point.gd` | `spawn(config_id, person_type, control_type, player_id, npc_id) -> Person`: delega, posiciona y asigna ids al controller |
-| `scripts/match/game_manager.gd` | Lee `person_slots` con `has_slot`/`get_slot` y pasa `slot.config_id` y `slot.type` a `spawn()`; sin respaldo; naming y señales aún `PowerFighter` |
+| `scripts/match/game_manager.gd` | Lee `person_slots` con `has_slot`/`get_slot`, pasa `slot.config_id` y `slot.type` a `spawn()` y emite `person_spawned` / `match_ended` con `Person`; sin respaldo |
 | `scripts/ui/character_menu.gd` | Crea `PersonData` con `entry.config_id` y `type = POWER_FIGHTER` (`character_menu.gd:296-297`) y lo entrega a `MatchMenu` |
-| `scripts/ui/match_menu.gd` | Guarda cada `PersonData` en `level.person_slots`, aplica `lives` y pasa `TIME_OPTIONS[time_index]` (`match_menu.gd:285-296`) |
-| `scripts/ui/main_menu.gd` | Debug: arma slots con `PERSON` y `POWER_FIGHTER` (`main_menu.gd:43-57`) |
-| `scripts/ui/fight_hud.gd` | Resuelve el nombre con `CharacterRegistry.display_name()` (`fight_hud.gd:268-269`); filtro y handlers siguen en `PowerFighter` |
+| `scripts/ui/match_menu.gd` | Guarda cada `PersonData` en `level.person_slots`, aplica `lives`, instancia el HUD y llama `level.set_hud(hud)` (`match_menu.gd:289-297`) |
+| `scripts/ui/main_menu.gd` | Debug: arma slots con `FIGHTER` y `POWER_FIGHTER`, con el NPC comentado (`main_menu.gd:45-67`) |
+| `scripts/ui/fight_hud.gd` | Resuelve el nombre con `CharacterRegistry.display_name(person.id)` (`fight_hud.gd:228-230`), registra `Person` por `person_spawned` y pide escudo solo si es `Fighter` |
 | `scripts/ui/components/character_menu/slot_card.gd` | Preview genérico por `Entry.model`; fuera el offset/hardcodeo de Tux |
 | `scripts/characters/person.gd` | Resuelve nodos esenciales por índice; `_skeleton3d`; guarda solo `id` |
 | `scripts/characters/fighter.gd` | `attacks` público; ya no tiene `set_attacks()` |
@@ -602,6 +605,7 @@ letrero de ¡PELEA! queda en `GameManager`. Ver [nota-match-time.md](nota-match-
 ## Ver también
 
 - [nota-person-type-por-slot.md](nota-person-type-por-slot.md): por qué el tipo viaja en `PersonData` y cómo se construye cada capa desde el prefab único.
+- [nota-fight-hud.md](nota-fight-hud.md): inyección del HUD y contrato de señales con `Person`.
 - [asset-personaje.md](../arte/asset-personaje.md): contrato de nodos y nombres de animación.
 - [nota-escalabilidad-personajes.md](nota-escalabilidad-personajes.md): problemas de escalar el roster.
 - [nota-game-manager-modular.md](nota-game-manager-modular.md): módulos de la partida y responsabilidades.
