@@ -24,8 +24,8 @@ const FIRST_NPC_SLOT := 2
 @export var tag_height: float = 1.15 # Cápsula de 1.8 centrada en el origen: la cabeza queda en +0.9.
 
 # Propiedades privadas | Datos de un peleador registrado.
-class FighterEntry extends RefCounted:
-	var fighter: Variant # PowerFighter, puede quedar liberado, usar is_instance_valid
+class PersonEntry extends RefCounted:
+	var person: Person # PowerFighter, puede quedar liberado, usar is_instance_valid
 	var slot: int = 0
 	var is_player: bool = true
 	var label: String = ""
@@ -40,7 +40,7 @@ class FighterEntry extends RefCounted:
 
 # Propiedades privadas
 var _game_manager: GameManager
-var _entries: Dictionary = {} # PowerFighter -> FighterEntry
+var _entries: Dictionary = {} # PowerFighter -> PersonEntry
 var _discover_fighters: bool = false # Respaldo cuando el GameManager no emite power_fighter_spawned.
 
 # Propiedades privadas | Nodos
@@ -86,7 +86,7 @@ func _process(_delta: float) -> void:
 		return
 	var camera := get_viewport().get_camera_3d()
 	var screen_rect := get_viewport().get_visible_rect()
-	for entry: FighterEntry in _entries.values():
+	for entry: PersonEntry in _entries.values():
 		if not entry.eliminated:
 			_update_entry(entry, camera, screen_rect)
 
@@ -97,9 +97,9 @@ func _connect_game_manager_signals() -> void:
 	el tipado estático no deja referenciar señales que aún no están declaradas.
 	'''
 	var handlers: Dictionary = {
-		&"power_fighter_spawned": _on_power_fighter_spawned,
+		&"person_spawned": _on_person_spawned,
 		&"lives_changed": _on_lives_changed,
-		&"power_fighter_eliminated": _on_power_fighter_eliminated,
+		&"person_eliminated": _on_person_eliminated,
 		&"countdown_tick": _on_countdown_tick,
 		&"fight_announced": _on_fight_announced,
 		&"match_started": _on_match_started,
@@ -110,7 +110,7 @@ func _connect_game_manager_signals() -> void:
 		if _game_manager.has_signal(signal_name):
 			_game_manager.connect(signal_name, handlers[signal_name])
 	# Sin aviso de spawn, hay que descubrir a los peleadores a mano.
-	_discover_fighters = not _game_manager.has_signal(&"power_fighter_spawned")
+	_discover_fighters = not _game_manager.has_signal(&"person_spawned")
 
 func _discover_new_fighters() -> void:
 	'''
@@ -126,7 +126,7 @@ func _discover_new_fighters() -> void:
 
 func _next_free_slot() -> int:
 	var used: Array[int] = []
-	for entry: FighterEntry in _entries.values():
+	for entry: PersonEntry in _entries.values():
 		used.append(entry.slot)
 	var slot := FIRST_NPC_SLOT
 	while slot in used:
@@ -134,26 +134,26 @@ func _next_free_slot() -> int:
 	return slot
 
 # Funciones | Registro de peleadores
-func _find_entry(power_fighter: PowerFighter) -> FighterEntry:
-	return _entries.get(power_fighter) as FighterEntry
+func _find_entry(person: Person) -> PersonEntry:
+	return _entries.get(person) as PersonEntry
 
-func _register_fighter(power_fighter: PowerFighter, slot: int, is_player: bool, max_lives: int) -> void:
+func _register_fighter(person: Person, slot: int, is_player: bool, max_lives: int) -> void:
 	'''
 	Crea placa, etiqueta y mini cámara del peleador. Si ya estaba registrado, solo actualiza sus datos.
 	'''
-	var entry := _find_entry(power_fighter)
+	var entry := _find_entry(person)
 	var is_new := entry == null
 	if is_new:
-		entry = FighterEntry.new()
-		entry.fighter = power_fighter
-		_entries[power_fighter] = entry
+		entry = PersonEntry.new()
+		entry.person = person
+		_entries[person] = entry
 	entry.slot = slot
 	entry.is_player = is_player
 	entry.max_lives = max_lives
 	entry.lives = max_lives
 	entry.label = KernelPalette.slot_label(slot, is_player)
 	entry.color = KernelPalette.player_color(slot)
-	entry.display_name = _fighter_name(power_fighter)
+	entry.display_name = _person_name(person)
 
 	if is_new:
 		# Primero al árbol y luego setup: los nodos únicos se resuelven en _ready.
@@ -168,7 +168,7 @@ func _register_fighter(power_fighter: PowerFighter, slot: int, is_player: bool, 
 		_cam_layer.add_child(entry.cam)
 	entry.plate.setup(entry.label, entry.display_name, entry.color, max_lives)
 	entry.tag.setup(entry.label, entry.color)
-	entry.cam.setup(entry.label, entry.color, power_fighter)
+	entry.cam.setup(entry.label, entry.color, person)
 	_sort_plates()
 
 func _sort_plates() -> void:
@@ -176,26 +176,29 @@ func _sort_plates() -> void:
 	Ordena las placas por slot.
 	'''
 	var sorted: Array = _entries.values()
-	sorted.sort_custom(func(a: FighterEntry, b: FighterEntry) -> bool: return a.slot < b.slot)
+	sorted.sort_custom(func(a: PersonEntry, b: PersonEntry) -> bool: return a.slot < b.slot)
 	for i in sorted.size():
-		var entry: FighterEntry = sorted[i]
+		var entry: PersonEntry = sorted[i]
 		_plates.move_child(entry.plate, i)
 
 # Funciones | Actualización por frame
-func _update_entry(entry: FighterEntry, camera: Camera3D, screen_rect: Rect2) -> void:
+func _update_entry(entry: PersonEntry, camera: Camera3D, screen_rect: Rect2) -> void:
 	'''
 	Actualiza daño, escudo, etiqueta flotante y mini cámara de un peleador.
 	'''
 	# Muerto esperando respawn (fuera del árbol) o ya liberado: nada que mostrar.
-	if not is_instance_valid(entry.fighter) or not entry.fighter.is_inside_tree():
+	if not is_instance_valid(entry.person) or not entry.person.is_inside_tree():
 		_hide_world_widgets(entry)
 		return
-	var power_fighter: PowerFighter = entry.fighter
-	entry.plate.set_damage(power_fighter.damage_percentage * 100.0)
-	entry.plate.set_shield(power_fighter.get_shield_ratio())
+	var person: Person = entry.person
+	entry.plate.set_damage(person.damage_percentage * 100.0)
+	if person is Fighter:
+		entry.plate.set_shield(person.get_shield_ratio())
+	else:
+		entry.plate.set_shield(0.0)
 	if camera == null:
 		return
-	var origin := power_fighter.global_position
+	var origin := person.global_position
 	# Etiqueta: sigue al peleador aunque se salga de pantalla (decisión de diseño).
 	var head := origin + Vector3(0.0, tag_height, 0.0)
 	if camera.is_position_behind(head):
@@ -254,32 +257,32 @@ func _cut_area_top(area: Rect2, top: float) -> Rect2:
 	area.end.y = maxf(bottom, area.position.y)
 	return area
 
-func _hide_world_widgets(entry: FighterEntry) -> void:
+func _hide_world_widgets(entry: PersonEntry) -> void:
 	if entry.tag != null:
 		entry.tag.visible = false
 	if entry.cam != null and entry.cam.visible:
 		entry.cam.set_active(false)
 
 # Funciones | Señales del GameManager
-func _fighter_name(power_fighter: PowerFighter) -> String:
+func _person_name(person: Person) -> String:
 	'''
 	Nombre del personaje: el que se eligió para ese slot en la selección (PowerFightersSetup).
 	'''
 	# Del registry y no del catálogo: el catálogo no trae a los personajes ocultos.
-	return CharacterRegistry.display_name(power_fighter.id)
+	return CharacterRegistry.display_name(person.id)
 
-func _on_power_fighter_spawned(power_fighter: PowerFighter, slot: int, is_player: bool, max_lives: int) -> void:
-	_register_fighter(power_fighter, slot, is_player, max_lives)
+func _on_person_spawned(person: Person, slot: int, is_player: bool, max_lives: int) -> void:
+	_register_fighter(person, slot, is_player, max_lives)
 
-func _on_lives_changed(power_fighter: PowerFighter, lives: int) -> void:
-	var entry := _find_entry(power_fighter)
+func _on_lives_changed(person: Person, lives: int) -> void:
+	var entry := _find_entry(person)
 	if entry == null:
 		return
 	entry.lives = lives
 	entry.plate.set_lives(lives)
 
-func _on_power_fighter_eliminated(power_fighter: PowerFighter) -> void:
-	var entry := _find_entry(power_fighter)
+func _on_person_eliminated(person: Person) -> void:
+	var entry := _find_entry(person)
 	if entry == null:
 		return
 	entry.eliminated = true

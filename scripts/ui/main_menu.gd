@@ -17,8 +17,8 @@ const FIGHT_HUD_SCENE := "res://ui/fight_hud.tscn"
 
 # Funciones | Callbacks
 func _ready() -> void:
-	_start_button.pressed.connect(_open_scene.bind(CHARACTER_MENU_SCENE))
-	#_start_button.pressed.connect( _start_debug_match ) # Debug
+	#_start_button.pressed.connect(_open_scene.bind(CHARACTER_MENU_SCENE))
+	_start_button.pressed.connect( _start_debug_match ) # Debug
 	_controls_button.pressed.connect(_open_scene.bind(CONTROLS_MENU_SCENE))
 
 # Funciones
@@ -42,7 +42,7 @@ func _start_debug_match() -> void:
 	# Agregar información de peleadores
 	var data_p1 : PersonData = PersonData.new()
 	data_p1.lives = lives
-	data_p1.type = GlobalUtils.PersonType.PERSON
+	data_p1.type = GlobalUtils.PersonType.FIGHTER
 	data_p1.config_id = "tux"
 	data_p1.control = GlobalUtils.ControlType.PLAYER
 	data_p1.player_id = GlobalUtils.PlayerId.PLAYER_1

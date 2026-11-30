@@ -10,14 +10,14 @@ Reglas de la partida: spawnea 4 peleadores (slots 1-2 Player, 3-4 NPC), gestiona
 '''
 
 # Señales | Avisos para el HUD (FightHud se conecta a ellas en su _ready).
-signal power_fighter_spawned(power_fighter: PowerFighter, slot: int, is_player: bool, max_lives: int)
-signal lives_changed(power_fighter: PowerFighter, lives: int)
-signal power_fighter_eliminated(power_fighter: PowerFighter) # Se emite antes del queue_free.
+signal person_spawned(person: Person, slot: int, is_player: bool, max_lives: int)
+signal lives_changed(person: Person, lives: int)
+signal person_eliminated(person: Person) # Se emite antes del queue_free.
 signal match_time_changed(seconds: int) # Segundos enteros transcurridos de la partida. Solo se emite cuando cambia el segundo.
 signal countdown_tick(seconds_left: int) # Cuenta regresiva previa a la pelea: 3, 2, 1.
 signal fight_announced(duration: float) # Terminó la cuenta: el HUD muestra ¡PELEA! durante `duration` segundos. Los peleadores siguen congelados.
 signal match_started() # Terminó el letrero de ¡PELEA! (o no hay), los peleadores ya pueden moverse y el cronómetro arranca.
-signal match_ended(winner: PowerFighter) # Una sola vez por partida. winner == null es empate. Se emite después de power_fighter_eliminated.
+signal match_ended(winner: Person) # Una sola vez por partida. winner == null es empate. Se emite después de person_eliminated.
 
 # Constantes | Materiales fijos para los luchadores
 const SLOT_1_MATERIAL: Material = preload("res://materials/mat_red.tres")
@@ -40,7 +40,7 @@ const CAMERA_FOLLOW_PREFAB: PackedScene = preload("res://prefabs/camera_follow.t
 
 # Propiedades privadas | Estado por personaje | Match lives
 @onready var _lives_manager: LivesManager = $LivesManager
-var _fighters: Dictionary[int, Person] = {} # roster para congelar
+var _persons: Dictionary[int, Person] = {} # roster para congelar
 
 # Propiedades privadas | Estado de la partida (cronómetro y fin).
 var _match_running: bool = false # false durante la cuenta regresiva y tras el fin; el cronómetro solo avanza en true.
@@ -69,7 +69,7 @@ func _get_all_materials() -> Array[Material]:
 	return [SLOT_1_MATERIAL, SLOT_2_MATERIAL, SLOT_3_MATERIAL, SLOT_4_MATERIAL]
 
 # Funciones | Spawneo y vidas
-func _spawn_all_power_fighters() -> void:
+func _spawn_all_persons() -> void:
 	'''
 	Spawnea un peleador por cada slot ocupado, en el SpawnPoint de ese slot (ver `PowerFightersSetup`).
 	'''
@@ -84,37 +84,37 @@ func _spawn_all_power_fighters() -> void:
 		
 		# SpawnPoint.spawn se encarga de instanciar y posicionar al peleador.
 		var spawn_point = spawn_points[i]
-		var power_fighter: Person = spawn_point.spawn( 
+		var person: Person = spawn_point.spawn( 
 			slot.config_id, slot.type, slot.control, slot.player_id, slot.npc_id )
 
 		
 		var is_player: bool = slot.control == GlobalUtils.ControlType.PLAYER
 		
 		# Agregarles vidas, y el seguimiento de sus vidas.
-		_fighters[i] = power_fighter
-		_lives_manager.track(power_fighter, slot.lives, spawn_point.global_position)
+		_persons[i] = person
+		_lives_manager.track(person, slot.lives, spawn_point.global_position)
 		
 		# Agregar al mapa
-		power_fighter_spawned.emit(power_fighter, i, is_player, slot.lives)
-		add_child(power_fighter)
+		person_spawned.emit(person, i, is_player, slot.lives)
+		add_child(person)
 
 		# Apariencia despues de agregar al mapa. Por ahora nada.
-		#power_fighter.set_material( _get_all_materials()[i] )
+		#person.set_material( _get_all_materials()[i] )
 
 		# Agregar focus al camera
-		_camera_follow.add_focus(power_fighter)
+		_camera_follow.add_focus(person)
 
-# Funciones | `PowerFighters`
-func get_valid_fighters() -> Dictionary[int, Person]:
+# Funciones | `Persons`
+func get_valid_persons() -> Dictionary[int, Person]:
 	'''
 	Devuelve una copia con solo los peleadores cuya instancia sigue viva.
 	No devuelve `_fghters` directo para no exponer referencias muertas.
 	'''
 	var valid: Dictionary[int, Person] = {}
-	for id: int in _fighters.keys():
-		var fighter: Person = _fighters[id]
-		if is_instance_valid(fighter):
-			valid[id] = fighter
+	for id: int in _persons.keys():
+		var person: Person = _persons[id]
+		if is_instance_valid(person):
+			valid[id] = person
 	return valid
 
 func _determine_the_winner() -> int:
@@ -126,7 +126,7 @@ func _determine_the_winner() -> int:
 	
 	Retorna el id, si es empate menos uno.
 	'''
-	var valid_fighters :Dictionary[int, Person] = get_valid_fighters()
+	var valid_fighters :Dictionary[int, Person] = get_valid_persons()
 	var candidates : Dictionary[int, Person] = {}
 	for id: int  in valid_fighters.keys():
 		var fighter: Person = valid_fighters[id]
@@ -173,23 +173,23 @@ func get_winner() -> PowerFighter:
 	'''
 	var id: int = _determine_the_winner()
 	if id >= 0:
-		return _fighters[id]
+		return _persons[id]
 	return null
 
 # Funciones | Flujo de partida (cuenta, fin y cronómetro)
-func _set_power_fighters_frozen(frozen: bool) -> void:
+func _set_persons_frozen(frozen: bool) -> void:
 	'''
 	Congela o descongela a todos los peleadores (jugadores y NPC). Se apaga su process_mode en vez de usar
 	Person.block_move, porque ese flag no lo lee nadie. Así tampoco corre su IA, física ni animación.
 	'''
 	var mode := Node.PROCESS_MODE_DISABLED if frozen else Node.PROCESS_MODE_INHERIT
-	for power_fighter in get_valid_fighters().values():
-		if is_instance_valid(power_fighter):
-			power_fighter.process_mode = mode
+	for person in get_valid_persons().values():
+		if is_instance_valid(person):
+			person.process_mode = mode
 
 func _start_countdown() -> void:
 	if _match_countdown.has_wait():
-		_set_power_fighters_frozen(true)
+		_set_persons_frozen(true)
 	_match_countdown.start()
 
 func _end_match(winner: PowerFighter) -> void:
@@ -216,7 +216,7 @@ func _on_lives_changed(person: Person, lives: int) -> void:
 	_camera_follow.shake(shake_duration_ms)
 
 func _on_eliminated(person: Person) -> void:
-	power_fighter_eliminated.emit(person)
+	person_eliminated.emit(person)
 	_camera_follow.remove_focus(person)
 
 func _on_death_resolved(remaining: Array[Person]) -> void:
@@ -248,7 +248,7 @@ func _on_countdown_finished() -> void:
 		if not is_inside_tree():
 			return
 	# Empezar a juegar
-	_set_power_fighters_frozen(false)
+	_set_persons_frozen(false)
 	_match_running = true
 	_match_time.start()
 	match_started.emit()
@@ -282,7 +282,7 @@ func _ready() -> void:
 		# Play_area sin configurar; no se detectaran muertes
 		push_warning("GameManager: fail open no fail-closed. No detect play area bounds")
 	# Spawneo
-	_spawn_all_power_fighters()
+	_spawn_all_persons()
 	_lives_manager.start()
 	# Cuenta regresiva; el cronómetro arranca hasta match_started.
 	_start_countdown()

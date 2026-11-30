@@ -15,20 +15,20 @@ func spawn(
 	devuelve ya es valida de inmediato, se puede guardar aunque el nodo todavia no
 	ande metido en el arbol.
 	'''
-	var power_fighter: Person = PersonConfigurer.create(
+	var person: Person = PersonConfigurer.create(
 		config_id, person_type, control_type )
 	
 	match control_type:
 		# El Player resuelve sus inputs y material según su ID.
 		GlobalUtils.ControlType.PLAYER:
-			power_fighter.controller.player_id = player_id
+			person.controller.player_id = player_id
 		# El NPC solo guarda su ID para identificarse.
 		GlobalUtils.ControlType.NPC:
-			power_fighter.controller.npc_id = npc_id
+			person.controller.npc_id = npc_id
 
-	# Configurar direccion de vista del personaje.
-	power_fighter.init_looking_at_right = init_looking_at_right
+	# Configurar dirección de vista del personaje.
+	person.init_looking_at_right = init_looking_at_right
 
 	# Posicionar al personaje en este punto de spawn, como hijo directo de la escena.
-	power_fighter.position = global_position
-	return power_fighter
+	person.position = global_position
+	return person

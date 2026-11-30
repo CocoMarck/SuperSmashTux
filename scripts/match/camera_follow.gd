@@ -69,6 +69,8 @@ func _update_target() -> void:
 	var rect := Rect2()
 	var rect_started := false
 	for target: Node3D in _focus_cache:
+		if not target.is_inside_tree():
+			continue
 		var pos := target.global_position
 		if has_camera_bounds and not _camera_area_bounds.has_point(pos):
 			continue

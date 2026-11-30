@@ -10,7 +10,7 @@ var _slots: Dictionary[int, PersonData]
 
 func set_slot(id: int, data: PersonData) -> void:
 	# assert(condición, mensaje): un assert("texto") a secas nunca falla, porque el texto cuenta como true.
-	assert(data != null, "Need PowerFighterData, not null.")
+	assert(data != null, "Need PersonData, not null.")
 	assert(
 		CharacterRegistry.is_playable(data.config_id), # Acepta ocultos (ej. debug).
 		"No avaible config id: %s" % data.config_id)
