@@ -68,7 +68,7 @@ func _get_all_materials() -> Array[Material]:
 # Funciones | Spawneo y vidas
 func _spawn_all_persons() -> void:
 	'''
-	Spawnea un peleador por cada slot ocupado, en el SpawnPoint de ese slot (ver `PowerFightersSetup`).
+	Spawnea un peleador por cada slot ocupado, en el SpawnPoint de ese slot (ver `PersonSlots`).
 	'''
 	var spawn_points = _get_spawn_points()
 	for i in range(0, spawn_points.size()):
@@ -166,7 +166,7 @@ func _determine_the_winner() -> int:
 
 func get_winner() -> Person:
 	'''
-	Obtiene el id del ganador determinado, y si existe el id, lo devuelve como `PowerFighter`. De lo contraro retorna `null`.
+	Obtiene el id del ganador determinado, y si existe el id, lo devuelve como `Person`. De lo contraro retorna `null`.
 	
 	Es publica porque capaz al hud le intereza saber como estadistica de partida, quien es el actual ganador.
 	'''

@@ -630,6 +630,8 @@ func _get_move_states(signals: MoveSignals) -> MoveStates:
 	Obtener estados de movimiento, basado en las señales de movimiento.
     Sirve para animar, o para otras cosas.
 	'''
+	var hanging = _holding_onto_the_ledge()
+
 	# Movimiento normal
 	var moving = signals.direction.x != 0.0
 	
@@ -638,7 +640,7 @@ func _get_move_states(signals: MoveSignals) -> MoveStates:
 	if rising:
 		jumping = not _rising_without_jumping
 	
-	var falling = not (jumping or rising) and not signals.on_floor
+	var falling = not (jumping or rising) and not signals.on_floor and not hanging
 
 	# En el piso o en el aire
 	var neutral := false
@@ -683,7 +685,8 @@ func _get_move_states(signals: MoveSignals) -> MoveStates:
 
 		"neutral_air": neutral_air,
 		"air_move": air_move, "air_up": air_up, "air_down": air_down,
-		"air_forward": air_forward, "air_back": air_back
+		"air_forward": air_forward, "air_back": air_back, 
+		"hanging": hanging
 	})
 	
 func _set_jumps_to_max() -> void:
@@ -732,6 +735,7 @@ func _move_anim(delta:float, states: MoveStates) -> void:
 		_air_jump_time = 0
 	elif states.falling:
 		_animation_player.play("air_fall")
+		_air_jump_time = 0
 	else:
 		_animation_player.play("idle")
 
@@ -1040,7 +1044,7 @@ func _build_frame(delta: float) -> FrameMotionSignals:
 	var move_states = _get_move_states(move_signals)
 	var jump_signals = JumpSignals.new(
 		_jump_count, _max_jumps, jump_impulse, fall_acceleration)
-	move_states.hanging = _holding_onto_the_ledge()
+	move_states.hanging = _holding_onto_the_ledge() # Update para AI, probablemente no se necesite.
 	return FrameMotionSignals.new({
 		"vertical_force_signals": vertical_force_signals,
 		"move_signals": move_signals, "move_states": move_states,
