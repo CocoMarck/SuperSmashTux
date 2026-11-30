@@ -53,9 +53,8 @@ func add_focus(target: Node3D):
 func remove_focus(target: Node3D):
 	if _focus_cache.is_empty():
 		return
-	for i: int in range(0, len(_focus_cache)):
-		if _focus_cache.get(i) == target:
-			_focus_cache.remove_at(i)
+	if _focus_cache.has(target):
+		_focus_cache.erase(target)
 
 # Funciones | Encuadre y movimiento
 func _update_target() -> void:

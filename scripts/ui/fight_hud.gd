@@ -14,7 +14,7 @@ const PLAYER_TAG_SCENE: PackedScene = preload("res://ui/components/hud/player_ta
 const OFFSCREEN_CAM_SCENE: PackedScene = preload("res://ui/components/hud/offscreen_cam.tscn")
 
 const MAIN_MENU_SCENE := "res://ui/main_menu.tscn" # A donde regresa Esc (aviso "Esc Regresar").
-const BODY_OFFSET := Vector3.ZERO # El origen del PowerFighter ya es el centro de su cápsula.
+const BODY_OFFSET := Vector3.ZERO # El origen del Person ya es el centro de su cápsula.
 const OFFSCREEN_MARGIN := 16.0 # Distancia de la mini cámara a los bordes de pantalla y a las placas.
 # Primer slot que se asigna a los NPC cuando el GameManager aún no avisa el slot.
 const FIRST_NPC_SLOT := 2
@@ -23,9 +23,12 @@ const FIRST_NPC_SLOT := 2
 @export_group("Tags")
 @export var tag_height: float = 1.15 # Cápsula de 1.8 centrada en el origen: la cabeza queda en +0.9.
 
+@export_group("Countdown")
+@export var fight_sign_seconds: float = 1.2 # (1.2) segundos que dura el letrero ¡PELEA! con los peleadores congelados. Con 0 no hay letrero.
+
 # Propiedades privadas | Datos de un peleador registrado.
 class PersonEntry extends RefCounted:
-	var person: Person # PowerFighter, puede quedar liberado, usar is_instance_valid
+	var person: Person # Person, puede quedar liberado, usar is_instance_valid
 	var slot: int = 0
 	var is_player: bool = true
 	var label: String = ""
@@ -39,9 +42,8 @@ class PersonEntry extends RefCounted:
 	var cam: OffscreenCam
 
 # Propiedades privadas
-var _game_manager: GameManager
-var _entries: Dictionary = {} # PowerFighter -> PersonEntry
-var _discover_fighters: bool = false # Respaldo cuando el GameManager no emite power_fighter_spawned.
+var _entries: Dictionary = {} # Person -> PersonEntry
+var _match_time_limit_minutes: float = 0.0
 
 # Propiedades privadas | Nodos
 @onready var _tag_layer: Control = %TagLayer
@@ -56,11 +58,7 @@ var _discover_fighters: bool = false # Respaldo cuando el GameManager no emite p
 
 # Funciones | Callbacks
 func _ready() -> void:
-	_game_manager = get_parent() as GameManager
-	if _game_manager == null:
-		push_warning("FightHud: el padre no es un GameManager, el HUD no mostrará nada.")
-		return
-	_connect_game_manager_signals()
+	pass
 
 func _unhandled_input(event: InputEvent) -> void:
 	'''
@@ -78,10 +76,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_tree().change_scene_to_file(MAIN_MENU_SCENE)
 
 func _process(_delta: float) -> void:
-	if _game_manager == null:
-		return
-	if _discover_fighters:
-		_discover_new_fighters()
 	if _entries.is_empty():
 		return
 	var camera := get_viewport().get_camera_3d()
@@ -90,40 +84,7 @@ func _process(_delta: float) -> void:
 		if not entry.eliminated:
 			_update_entry(entry, camera, screen_rect)
 
-# Funciones | Conexión con GameManager
-func _connect_game_manager_signals() -> void:
-	'''
-	Conecta solo las señales que existan (contrato con GameManager). Se usa el nombre porque
-	el tipado estático no deja referenciar señales que aún no están declaradas.
-	'''
-	var handlers: Dictionary = {
-		&"person_spawned": _on_person_spawned,
-		&"lives_changed": _on_lives_changed,
-		&"person_eliminated": _on_person_eliminated,
-		&"countdown_tick": _on_countdown_tick,
-		&"fight_announced": _on_fight_announced,
-		&"match_started": _on_match_started,
-		&"match_ended": _on_match_ended,
-		&"match_time_changed": _on_match_time_changed,
-	}
-	for signal_name: StringName in handlers:
-		if _game_manager.has_signal(signal_name):
-			_game_manager.connect(signal_name, handlers[signal_name])
-	# Sin aviso de spawn, hay que descubrir a los peleadores a mano.
-	_discover_fighters = not _game_manager.has_signal(&"person_spawned")
-
-func _discover_new_fighters() -> void:
-	'''
-	Respaldo: registra los PowerFighter hijos del GameManager que aún no estén registrados.
-	'''
-	for child in _game_manager.get_children():
-		var power_fighter := child as PowerFighter
-		if power_fighter == null or _entries.has(power_fighter):
-			continue
-		var is_player := power_fighter.controller is PlayerController
-		var slot: int = power_fighter.controller.player_id if is_player else _next_free_slot()
-		_register_fighter(power_fighter, slot, is_player, _game_manager.get_lives(power_fighter))
-
+# Funciones | Conexión
 func _next_free_slot() -> int:
 	var used: Array[int] = []
 	for entry: PersonEntry in _entries.values():
@@ -265,24 +226,21 @@ func _hide_world_widgets(entry: PersonEntry) -> void:
 
 # Funciones | Señales del GameManager
 func _person_name(person: Person) -> String:
-	'''
-	Nombre del personaje: el que se eligió para ese slot en la selección (PowerFightersSetup).
-	'''
 	# Del registry y no del catálogo: el catálogo no trae a los personajes ocultos.
 	return CharacterRegistry.display_name(person.id)
 
-func _on_person_spawned(person: Person, slot: int, is_player: bool, max_lives: int) -> void:
+func on_person_spawned(person: Person, slot: int, is_player: bool, max_lives: int) -> void:
 	_register_fighter(person, slot, is_player, max_lives)
 
-func _on_lives_changed(person: Person, lives: int) -> void:
-	var entry := _find_entry(person)
+func on_lives_changed(person: Person, lives: int) -> void:
+	var entry: PersonEntry = _find_entry(person)
 	if entry == null:
 		return
 	entry.lives = lives
 	entry.plate.set_lives(lives)
 
-func _on_person_eliminated(person: Person) -> void:
-	var entry := _find_entry(person)
+func on_person_eliminated(person: Person) -> void:
+	var entry: PersonEntry = _find_entry(person)
 	if entry == null:
 		return
 	entry.eliminated = true
@@ -296,42 +254,41 @@ func _on_person_eliminated(person: Person) -> void:
 		entry.cam.queue_free()
 		entry.cam = null
 
-func _on_countdown_tick(seconds_left: int) -> void:
+func on_countdown_tick(seconds_left: int) -> void:
 	_countdown.show_number(seconds_left)
 
-func _on_fight_announced(duration: float) -> void:
-	'''
-	Acabó la cuenta: ¡PELEA! dura lo mismo que el GameManager tiene congelados a los peleadores.
-	'''
+func on_countdown_finished() -> void:
 	_countdown.hide_now()
-	_announcement.show_text("> ¡PELEA!", duration)
+	if fight_sign_seconds > 0.0:
+		_announcement.show_text("> ¡PELEA!", fight_sign_seconds)
 
-func _on_match_started() -> void:
+func on_match_started() -> void:
 	_countdown.hide_now()
-	# Respaldo: un GameManager sin aviso de ¡PELEA! lo muestra aquí, ya con la partida corriendo.
-	if not _game_manager.has_signal(&"fight_announced"):
-		_announcement.show_text()
 
-func _on_match_time_changed(seconds: int) -> void:
+func on_time_changed(seconds: int) -> void:
 	'''
 	Cronómetro de la partida en mm:ss, arriba a la derecha. Oculto hasta el primer aviso,
 	así un mapa sin cronómetro no muestra 00:00. Con límite se tiñe hacia rojo mientras se acaba.
 	'''
 	var safe_seconds := maxi(seconds, 0)
 	_match_timer.text = "%02d:%02d" % [floori(safe_seconds / 60.0), safe_seconds % 60]
-	_match_timer.add_theme_color_override("font_color", KernelPalette.time_color(safe_seconds, _time_limit_seconds()))
+	_match_timer.add_theme_color_override(
+		"font_color", KernelPalette.time_color(safe_seconds, _time_limit_seconds()) )
 	_timer_box.visible = true
 
 func _time_limit_seconds() -> int:
 	'''
 	Duración total de la partida en segundos, leída del MatchTime del nivel; 0 si no tiene límite (cuenta hacia arriba).
 	'''
-	var match_time := _game_manager.get_node_or_null("MatchTime") as MatchTime if _game_manager != null else null
-	return match_time.time_limit_minutes * 60 if match_time != null else 0
+	return _match_time_limit_minutes * 60
 
-func _on_match_ended(winner: PowerFighter) -> void:
+func on_match_ended(winner: Person) -> void:
 	var entry := _find_entry(winner) if is_instance_valid(winner) else null
 	if entry == null:
 		_end_window.show_draw()
 	else:
 		_end_window.show_winner(entry.label, entry.color, entry.display_name)
+
+# Setup
+func setup(p_match_time_limit_minutes: float) -> void:
+	_match_time_limit_minutes = p_match_time_limit_minutes

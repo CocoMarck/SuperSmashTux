@@ -304,11 +304,14 @@ func _ledge_grab(
 		# Determinar a donde se debe mirar mientras uno se cuelga pa irse a conocer a diosito.
 		var inward := -1.0 if _hanging_right_side else 1.0
 
-		if _up_pressed or _jump:
+		if _up_pressed or _jump and _jump_count < _max_jumps:
 			# Subirse de vuelta a la plataforma, puro impulso hacia arriba; si se mete o no ya es bronca del jugador.
 			_target_velocity.y = jump_impulse
 			_release_hanging_ledge()
 			_ledge_release_count = GameBalance.LEDGE_RELEASE_TIME
+			# Para move state
+			_rising_without_jumping = false 
+			_first_jump_frame = true
 			return
 
 		if _down_pressed:
@@ -729,7 +732,6 @@ func _move_anim(delta:float, states: MoveStates) -> void:
 		_air_jump_time = 0
 	elif states.falling:
 		_animation_player.play("air_fall")
-		_air_jump_time = 0
 	else:
 		_animation_player.play("idle")
 

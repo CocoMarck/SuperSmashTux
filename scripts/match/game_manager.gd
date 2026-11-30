@@ -9,16 +9,6 @@ Reglas de la partida: spawnea 4 peleadores (slots 1-2 Player, 3-4 NPC), gestiona
 - Necesita en el mapa: `PlayArea` (`Area3D` con `CollisionShape3D` de caja) y `SpawnPoint1..4`.
 '''
 
-# Señales | Avisos para el HUD (FightHud se conecta a ellas en su _ready).
-signal person_spawned(person: Person, slot: int, is_player: bool, max_lives: int)
-signal lives_changed(person: Person, lives: int)
-signal person_eliminated(person: Person) # Se emite antes del queue_free.
-signal match_time_changed(seconds: int) # Segundos enteros transcurridos de la partida. Solo se emite cuando cambia el segundo.
-signal countdown_tick(seconds_left: int) # Cuenta regresiva previa a la pelea: 3, 2, 1.
-signal fight_announced(duration: float) # Terminó la cuenta: el HUD muestra ¡PELEA! durante `duration` segundos. Los peleadores siguen congelados.
-signal match_started() # Terminó el letrero de ¡PELEA! (o no hay), los peleadores ya pueden moverse y el cronómetro arranca.
-signal match_ended(winner: Person) # Una sola vez por partida. winner == null es empate. Se emite después de person_eliminated.
-
 # Constantes | Materiales fijos para los luchadores
 const SLOT_1_MATERIAL: Material = preload("res://materials/mat_red.tres")
 const SLOT_2_MATERIAL: Material = preload("res://materials/mat_blue.tres")
@@ -61,6 +51,13 @@ var person_slots: PersonSlots = PersonSlots.new()
 # Propiedades privadas | Cámara
 var _camera_follow: CameraFollow
 
+# Propiedades privadas | FightHud
+var _fight_hud: FightHud
+
+# Propiedades publicas | FightHud Signals
+signal person_spawned(person: Person, slot: int, is_player: bool, max_lives: int)
+signal match_ended(winner: Person)
+
 # Funciones | Utilidades de spawn
 func _get_spawn_points() -> Array[SpawnPoint]:
 	return [_spawn_point1, _spawn_point2, _spawn_point3, _spawn_point4]
@@ -95,8 +92,10 @@ func _spawn_all_persons() -> void:
 		_lives_manager.track(person, slot.lives, spawn_point.global_position)
 		
 		# Agregar al mapa
-		person_spawned.emit(person, i, is_player, slot.lives)
 		add_child(person)
+
+		# Signals
+		person_spawned.emit(person, i, is_player, slot.lives)
 
 		# Apariencia despues de agregar al mapa. Por ahora nada.
 		#person.set_material( _get_all_materials()[i] )
@@ -129,43 +128,43 @@ func _determine_the_winner() -> int:
 	var valid_fighters :Dictionary[int, Person] = get_valid_persons()
 	var candidates : Dictionary[int, Person] = {}
 	for id: int  in valid_fighters.keys():
-		var fighter: Person = valid_fighters[id]
-		if _lives_manager.get_lives(fighter) <= 0:
+		var person: Person = valid_fighters[id]
+		if _lives_manager.get_lives(person) <= 0:
 			continue
-		candidates[id] = fighter
+		candidates[id] = person
 	if candidates.is_empty():
 		return -1
 	
 	# Solo por vidas. Si solo hay uno con vidas actuales maximas, ese es el ganador.
 	var max_lives: int = 0
-	for fighter in candidates.values():
-		max_lives = maxi(max_lives, _lives_manager.get_lives(fighter))
+	for person in candidates.values():
+		max_lives = maxi(max_lives, _lives_manager.get_lives(person))
 	
-	var fighters_with_max_lives: Dictionary[int, PowerFighter] = {}
+	var persons_with_max_lives: Dictionary[int, Person] = {}
 	for id in candidates.keys():
-		var fighter: PowerFighter = candidates[id]
-		if _lives_manager.get_lives(fighter) == max_lives:
-			fighters_with_max_lives[id] = fighter
-	if fighters_with_max_lives.keys().size() == 1:
-		return fighters_with_max_lives.keys()[0]
+		var person: Person = candidates[id]
+		if _lives_manager.get_lives(person) == max_lives:
+			persons_with_max_lives[id] = person
+	if persons_with_max_lives.keys().size() == 1:
+		return persons_with_max_lives.keys()[0]
 	
 	# Empate en vidas. Gana el que tenga menos daño
 	var min_damage: float = INF
-	for id in fighters_with_max_lives.keys():
-		var fighter: PowerFighter = fighters_with_max_lives[id]
-		min_damage = minf(min_damage, fighter.damage_percentage)
+	for id in persons_with_max_lives.keys():
+		var person: Person = persons_with_max_lives[id]
+		min_damage = minf(min_damage, person.damage_percentage)
 	
-	var fighters_with_min_damage: Dictionary[int, PowerFighter] = {}
-	for id in fighters_with_max_lives.keys():
-		var fighter: PowerFighter = fighters_with_max_lives[id]
-		if is_equal_approx(fighter.damage_percentage, min_damage):
-			fighters_with_min_damage[id] = fighter
+	var persons_with_min_damage: Dictionary[int, Person] = {}
+	for id in persons_with_max_lives.keys():
+		var person: Person = persons_with_max_lives[id]
+		if is_equal_approx(person.damage_percentage, min_damage):
+			persons_with_min_damage[id] = person
 	
-	if fighters_with_min_damage.keys().size() == 1:
-		return fighters_with_min_damage.keys()[0]
+	if persons_with_min_damage.keys().size() == 1:
+		return persons_with_min_damage.keys()[0]
 	return -1
 
-func get_winner() -> PowerFighter:
+func get_winner() -> Person:
 	'''
 	Obtiene el id del ganador determinado, y si existe el id, lo devuelve como `PowerFighter`. De lo contraro retorna `null`.
 	
@@ -192,7 +191,7 @@ func _start_countdown() -> void:
 		_set_persons_frozen(true)
 	_match_countdown.start()
 
-func _end_match(winner: PowerFighter) -> void:
+func _end_match(winner: Person) -> void:
 	'''
 	Cierra la partida: para el cronómetro, congela al ganador (para que la pantalla final quede quieta)
 	y avisa al HUD. El ganador sigue siendo instancia válida, el HUD busca su slot y su nombre al recibirlo.
@@ -205,18 +204,12 @@ func _end_match(winner: PowerFighter) -> void:
 	match_ended.emit(winner)
 	_match_time.stop()
 
-func get_lives(person: Person) -> int:
-	return _lives_manager.get_lives(person)
-
 # Funciones | Handlers para `MatchLives`
 func _on_lives_changed(person: Person, lives: int) -> void:
-	lives_changed.emit(person, lives)
-	
 	# Usando `CameraFollow` shake de muerte.
 	_camera_follow.shake(shake_duration_ms)
 
 func _on_eliminated(person: Person) -> void:
-	person_eliminated.emit(person)
 	_camera_follow.remove_focus(person)
 
 func _on_death_resolved(remaining: Array[Person]) -> void:
@@ -225,9 +218,6 @@ func _on_death_resolved(remaining: Array[Person]) -> void:
 	_end_match(get_winner())
 
 # Funciones |  Handlers para `MatchTime`
-func _on_time_changed(seconds: int):
-	match_time_changed.emit(seconds)
-
 func _on_time_out():
 	_match_over = true
 	_end_match(get_winner())
@@ -237,13 +227,9 @@ func set_time_limit(minutes: int) -> void:
 	match_time.time_limit_minutes = maxi(minutes, 0)
 
 # Funciones |  Handlers para `Countdown`
-func _on_countdown_tick(seconds_left: int) -> void:
-	countdown_tick.emit(seconds_left)
-	
 func _on_countdown_finished() -> void:
 	# Letrero de ¡PELEA!
 	if fight_sign_seconds > 0.0:
-		fight_announced.emit(fight_sign_seconds)
 		await get_tree().create_timer(fight_sign_seconds).timeout
 		if not is_inside_tree():
 			return
@@ -251,11 +237,38 @@ func _on_countdown_finished() -> void:
 	_set_persons_frozen(false)
 	_match_running = true
 	_match_time.start()
-	match_started.emit()
 
 func set_countdown_seconds(seconds: int) -> void:
 	var match_countdown :MatchCountdown = get_node_or_null("MatchCountdown") as MatchCountdown
 	match_countdown.countdown_seconds = seconds
+
+# Funciones | Fight Hud
+func _connect_hud_signals() -> void:
+	if not _fight_hud is FightHud:
+		return
+	# Connect GameManager signals
+	person_spawned.connect( _fight_hud.on_person_spawned )
+	match_ended.connect( _fight_hud.on_match_ended )
+
+	# Connect LivesManager signals
+	_lives_manager.lives_changed.connect( _fight_hud.on_lives_changed )
+	_lives_manager.eliminated.connect( _fight_hud.on_person_eliminated )
+	
+	# Connect Time signals
+	_match_time.time_changed.connect( _fight_hud.on_time_changed )
+
+	# Connect Countdown signals
+	_match_countdown.tick.connect( _fight_hud.on_countdown_tick )
+	_match_countdown.finished.connect( _fight_hud.on_countdown_finished )
+
+func set_hud(hud: FightHud):
+	if _fight_hud != null:
+		_fight_hud.queue_free()
+	_fight_hud = hud
+	_fight_hud.setup($MatchTime.time_limit_minutes)
+	_fight_hud.fight_sign_seconds = fight_sign_seconds
+	
+	add_child(_fight_hud)
 
 # Funciones | Inicializar y procesar
 func _ready() -> void:
@@ -267,11 +280,11 @@ func _ready() -> void:
 	_lives_manager.lives_changed.connect(_on_lives_changed)
 	_lives_manager.eliminated.connect(_on_eliminated)
 	_lives_manager.deaths_resolved.connect(_on_death_resolved)
-	_match_time.time_changed.connect( _on_time_changed )
+	_connect_hud_signals()
 	_match_time.time_out.connect( _on_time_out )
 	_match_time.setup()
-	_match_countdown.tick.connect( _on_countdown_tick )
 	_match_countdown.finished.connect( _on_countdown_finished )
+	
 	
 	# Camera
 	_camera_follow = CAMERA_FOLLOW_PREFAB.instantiate() as CameraFollow

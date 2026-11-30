@@ -17,7 +17,7 @@ signal deaths_resolved(remaining: Array[Person])
 @export_range(0.0, 5.0, 0.05) var respawn_delay: float = 1.0
 
 # Propiedades privadas
-var _person_parent: Node   # GameManager: Ahí cuelgan los peleadores. Puede ser otro nodo que tenga add child person.
+var _person_parent: Node   # Lo que contenga los persons.
 var _play_area_bounds: AABB
 var _lives: Dictionary[Person, int] = {}
 var _respawn_position : Dictionary[Person, Vector3] = {}

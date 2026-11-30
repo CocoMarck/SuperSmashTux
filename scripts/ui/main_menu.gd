@@ -27,17 +27,19 @@ func _open_scene(scene_path: String) -> void:
 
 func _start_debug_match() -> void:
 	# Para probar el juego de manera rápida
-
 	var lives: int = 2
 
 	# Instanciar
-	var level: GameManager = load(LEVEL_SCENE).instantiate() as GameManager
-	level.add_child(load(FIGHT_HUD_SCENE).instantiate())
+	var level: GameManager = load(LEVEL_SCENE).instantiate()
 	
 	# Configurar
-	level.fight_sign_seconds = 0
+	level.fight_sign_seconds = 0.0
 	level.set_time_limit(0)
 	level.set_countdown_seconds(0)
+
+	# Agregar hud
+	var fight_hud: FightHud = load(FIGHT_HUD_SCENE).instantiate()
+	level.set_hud( fight_hud )
 
 	# Agregar información de peleadores
 	var data_p1 : PersonData = PersonData.new()

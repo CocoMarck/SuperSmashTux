@@ -287,8 +287,9 @@ func _start_match(stage: StageCatalog.Entry) -> void:
 	Instancia el nivel (un GameManager) con su hud, tiempo y peleadores con vidas, y cambia la escena a él.
 	'''
 	var level: GameManager = load(stage.scene_path).instantiate() as GameManager
-	level.add_child(load(FIGHT_HUD_SCENE).instantiate())
+	var hud: FightHud = load(FIGHT_HUD_SCENE).instantiate()
 	level.set_time_limit(TIME_OPTIONS[time_index])
+	level.set_hud(hud)
 	for slot: int in _fighters:
 		var data: PersonData = _fighters[slot]
 		data.lives = lives
