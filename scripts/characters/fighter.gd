@@ -549,8 +549,13 @@ func _fight_move(delta: float, signals: VerticalForceSignals, states: MoveStates
 		return
 		
 	# Necesarios
-	_first_attack_frame = _attack_count == 0
 	var is_attack_jump :bool = _is_attack_jump(_current_attack)
+	var allow_attack_jump: bool = not states.hanging
+	if is_attack_jump and not allow_attack_jump:
+		_current_attack = null
+		# No permitir ataque saltarin cuando se esta sosteniendo
+		return
+	_first_attack_frame = _attack_count == 0
 	
 	# Sobrescribir movimiento a al atacar. Modo normal
 	if not is_attack_jump:
