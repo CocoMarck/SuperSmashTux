@@ -880,11 +880,12 @@ func _apply_hitstun(delta: float) -> void:
 		_first_frame_on_floor = true
 	
 func _hitstun_anim(delta: float, signals: VerticalForceSignals) -> void:
-	if signals.air_count < GameBalance.AIR_COUNT_HITSTUN_AIR_ANIM_THRESHOLD or signals.on_floor:
+	if (
+		signals.air_count < GameBalance.AIR_COUNT_HITSTUN_AIR_ANIM_THRESHOLD or signals.on_floor):
 		_damage_degrees = 0
 		if _taking_damage_count >= 0.4: # Mucho tiempo en el piso.
 			_animation_player.play("knocked_out")
-		else:
+		elif _first_frame_of_damage:
 			_animation_player.play("hurt")
 	else:
 		_animation_player.play("air_hurt")
@@ -936,7 +937,9 @@ func _heavy_hitstun_anim(delta: float, signals: VerticalForceSignals) -> void:
 	if  _heavy_hitstun_time <= 0.0:
 		_damage_degrees = 0
 		_animation_player.play("idle")
-	elif signals.air_count < GameBalance.AIR_COUNT_HITSTUN_AIR_ANIM_THRESHOLD or signals.on_floor:
+	elif (
+		(signals.air_count < GameBalance.AIR_COUNT_HITSTUN_AIR_ANIM_THRESHOLD) or 
+		signals.on_floor):
 		_damage_degrees = 0
 		_animation_player.play("knockdown")
 	else:
