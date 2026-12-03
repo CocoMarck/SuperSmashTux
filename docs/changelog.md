@@ -158,6 +158,8 @@
 #### `2026-12`
 
 - **FALTA** `NpcController`: giro automático antes del final de plataforma. Detectar la orilla con el AABB de la plataforma y usar un offset para cambiar de dirección antes de caer. Dar más margen a personajes de un solo salto (`Person`/`Fighter`), que no pueden recuperarse en el aire; `PowerFighter` tiene menos riesgo por su segundo salto. Implementación y tuneo pendientes (`2026-12-02`).
+- `Platform` **LISTO (código)**: usa `$CollisionShape3D` fijo, exige `BoxShape3D` con `assert` y calcula su AABB directo sin `GlobalUtils`; el getter `_box` centraliza el cast. `GameManager` y `CameraFollow` siguen usando `GlobalUtils` por ahora; después se decide si tienen helpers específicos (`2026-12-02`).
+    - La validación de tipo no busca evitar crash: busca afirmar la arquitectura y avisa con `assert` que no se meta geometría no soportada.
 
 #### `2026-11`
 

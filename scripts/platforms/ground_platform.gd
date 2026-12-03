@@ -16,7 +16,7 @@ func has_ledges() -> bool:
 	'''
 	Solo una caja define esquinas claras en X; sin BoxShape3D no hay orilla real que agarrar.
 	'''
-	return _get_box() != null
+	return _box != null
 
 func get_ledge_x(right_side: bool) -> float:
 	'''
