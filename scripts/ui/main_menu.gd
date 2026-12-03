@@ -52,14 +52,14 @@ func _start_debug_match() -> void:
 	
 	var data_p2 : PersonData = PersonData.new()
 	data_p2.lives = lives
-	data_p2.type = GlobalUtils.PersonType.POWER_FIGHTER
+	data_p2.type = GlobalUtils.PersonType.FIGHTER
 	data_p2.config_id = CharacterRegistry.STANDARD_ID
 	data_p2.control = GlobalUtils.ControlType.PLAYER
 	data_p2.player_id = GlobalUtils.PlayerId.PLAYER_2
 	level.person_slots.set_slot(3, data_p2)
 
 	var data_p3 : PersonData = PersonData.new()
-	data_p3.type = GlobalUtils.PersonType.POWER_FIGHTER
+	data_p3.type = GlobalUtils.PersonType.FIGHTER
 	data_p3.lives = lives
 	data_p3.config_id = "tux"
 	data_p3.control = GlobalUtils.ControlType.NPC

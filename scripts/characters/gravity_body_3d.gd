@@ -114,6 +114,22 @@ func set_collision_shape(shape: CollisionShape3D) -> void:
 	_collision_shape = shape
 	add_child(_collision_shape)
 
+# Public | AABB
+func get_aabb_global() -> AABB:
+	'''
+	AABB, necesita de `collision_shape` existente, o si no crash.
+	'''
+	# Obtener tamaño segun tipo de shape.
+	var size: Vector3
+	if _collision_shape.shape is CapsuleShape3D:
+		size = Vector3(
+			_collision_shape.shape.radius * 2.0, 
+			_collision_shape.shape.height, 
+			_collision_shape.shape.radius * 2.0) * _collision_shape.shape.get_scale()
+	elif _collision_shape.shape is BoxShape3D:
+		size = (_collision_shape.shape).size * scale
+	return AABB(_collision_shape.shape.global_position -size * 0.5, size)
+
 # Ready y physics process
 func _ready() -> void:
 	# El shape que se necesita si o si.

@@ -21,14 +21,14 @@ enum NPCIntention { # Intención de NPC
 # NPC
 var _try_recovery = false
 var _npc_horizontal_move = true
-var _pin_left = true
+var _pin_left = false
 var _pin_right = false
 var _pin_down = false
 var _pin_walk = false
 
 # Rango de vista del NPC.
 # Debug: muestra/oculta la caja verde del área de detección.
-@export var show_detection_area : bool = false:
+@export var show_detection_area : bool = true:
 	set(value):
 		show_detection_area = value
 		if _detection_mesh:
@@ -83,7 +83,41 @@ func _check_nearby_objects(delta: float) -> void:
 			is_instance_valid(body) and (body is Person) ):
 			_detected_persons.append(body)
 
-# Funciones | Normalizar datos
+# Funciones | Normalizar datos | AABB
+func _get_nodes_aabbs(nodes: Array[Node3D]) -> Array[AABB]:
+	'''
+	Obtener AABB's, tienen que tener el método `get_aabb_global`. Porque cada nodo tiene una forma especificas de obtenerlo.
+	'''
+	var aabbs: Array[AABB] = []
+	for node in nodes:
+		if node == self.get_parent():
+			continue
+		if node.has_method("get_aabb_global"):
+			aabbs.append( node.get_aabb_global() )
+	return aabbs
+
+func _get_aabb_positions(aabb: AABB) -> Array[Vector3]:
+	var positions: Array[Vector3] = []
+	var center: Vector3 = aabb.get_center()
+	positions.append_array([
+		center,
+		
+	
+		Vector3(aabb.position.x, center.y, center.z), # left
+		Vector3(aabb.end.x, center.y, center.z), # right
+
+		Vector3(center.x, aabb.end.y, center.z), # top
+		Vector3(center.x, aabb.position.y, center.z), # bottom
+
+		Vector3(aabb.position.x, aabb.end.y, center.z), # top left
+		Vector3(aabb.end.x, aabb.end.y, center.z), # top right
+		
+		Vector3(aabb.position.x, aabb.position.y, center.z), # bottom left
+		Vector3(aabb.end.x, aabb.position.y, center.z), # bottom right
+	])
+	return positions
+
+# Funciones | Normalizar datos | Vector3
 func _get_nodes_positions(nodes: Array[Node3D]) -> Array[Vector3]:
 	'''
 	Obtener posiciones de nodos. Solo si no son el propio nodo del Papa, que seria el NPC.
@@ -162,21 +196,30 @@ func _get_very_close_position(positions: Array[Vector3], close_difference: float
 	else:
 		return Vector3.ZERO
 
+# Funciones | Detección por tipo de objeto | Platfrom
+func _get_platfrom_recovery_target(platform: Platform) -> Vector3:
+	var aabb: AABB = platform.get_aabb_global()
+	var margin: float = minf(0.35, aabb.size.x * 0.5)
+	return Vector3(
+		clampf(global_position.x, aabb.position.x + margin, aabb.end.x - margin),
+		aabb.end.y, global_position.z)
 
-# Funciones | Detección por tipo de objeto
 func _get_nearest_platform_position() -> Vector3:
 	'''
-	Obtener la posición de la plataforma con la diferencia positiva mas baja, con respecto al NPC.
+	Obtener la posición de la plataforma mas cercana.
 	'''
-	# Obtrener posiciones de plataformas
-	var nodes : Array[Node3D] = []
-	for node in _detected_platforms:
-		nodes.append( node as Node3D )
-	var positions :Array[Vector3] = _get_nodes_positions(nodes)
-	
-	# Obtener la diferencia positiva mas baja
-	return _get_nearest_position(positions)
+	var best_target: Vector3 = global_position
+	var best_distance: float = INF
+	for platform: Platform in _detected_platforms:
+		var target: Vector3 = _get_platfrom_recovery_target(platform)
+		var delta: Vector3 = target -global_position
+		var distance: float = Vector2(delta.x, delta.y).length_squared()
+		if distance < best_distance:
+			best_distance = distance
+			best_target = target
+	return best_target
 
+# Funciones | Normalizar datos | Person
 func _get_nearest_person_position() -> Vector3:
 	'''
 	Obtener la posición del Person/Fighter/PowerFighter con la diferencia positiva mas baja, con respecto al NPC.
@@ -295,6 +338,7 @@ func _calcule_max_jump_height_frames(fall_acceleration: float, impulse: float) -
 # Funciones remplazadas
 func get_input(delta: float, frame: FrameMotionSignals) -> MoveInput:
 	reset_input()
+	_turbo_jump = false
 
 	# Detectar objetos mas que entraron al area y trabajar con ello.
 	_check_nearby_objects(delta)
@@ -319,7 +363,6 @@ func get_input(delta: float, frame: FrameMotionSignals) -> MoveInput:
 		var nearest_platform_position :Vector3 = _get_nearest_platform_position()
 		var direction :Vector3 = _directional_orientation_relative_to_oneself(
 			nearest_platform_position)
-		_turbo_jump = false
 		if direction.x == 1.0:
 			_pin_left = false
 			_pin_right = true
@@ -327,8 +370,10 @@ func get_input(delta: float, frame: FrameMotionSignals) -> MoveInput:
 			_pin_left = true
 			_pin_right = false
 		if direction.y == 1.0 or frame.move_states.hanging:
+			_input.jump = true # Asegurar salto primerizo
 			_turbo_jump = true
 		#print("Posición de plataforma mas cercana: ", nearest_platform_position)
+		#print("Orientación a plataforma mas cercana: ", direction)
 	
 	# Cambio de direccion y velocidad aleatorio.
 	if not _try_recovery:
@@ -352,9 +397,9 @@ func get_input(delta: float, frame: FrameMotionSignals) -> MoveInput:
 			_input.move_right = _pin_right
 
 	# Commit movimiento vertical
-	if _turbo_jump and _try_recovery:
+	if _turbo_jump:
 		# Salto en el piso.
-		if frame.vertical_force_signals.on_floor:#and frame.jump_signals.count == 0:
+		if frame.vertical_force_signals.on_floor or frame.move_states.hanging:#and frame.jump_signals.count == 0:
 			_input.jump = true
 			_count_jump_frames = 0
 		# Los demas saltos
@@ -373,8 +418,7 @@ func get_input(delta: float, frame: FrameMotionSignals) -> MoveInput:
 					_count_jump_frames = 0
 		# Contar frames de salto.
 		_count_jump_frames += 1
-	if _pin_down and not _turbo_jump: # Pioridad a salto
-		_input.move_down = true
+	_input.move_down = _pin_down and not _turbo_jump # Pioridad a salto
 
 	# Commit velocidad
 	if not _try_recovery:
@@ -386,6 +430,8 @@ func get_input(delta: float, frame: FrameMotionSignals) -> MoveInput:
 # Inicializar area de detección/vista de NPC
 func _ready():
 	super()
+	
+	_random_horizontal_move(0.0)
 
 	# Instanciar Detection area
 	_detection_area = Area3D.new()

@@ -488,6 +488,7 @@ func _set_attack(states: MoveStates) -> void:
 func _cancel_attack(signals: VerticalForceSignals, states: MoveStates):
 	# Verificar attack
 	if _current_attack == null:
+		_clear_hitboxes_damages() # Forzar limpieza de ataque.
 		return
 	
 	# Lo que pasa con ataques genericos
