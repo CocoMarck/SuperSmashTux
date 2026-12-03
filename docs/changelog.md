@@ -155,6 +155,10 @@
 
 ### FALTA / en progreso
 
+#### `2026-12`
+
+- **FALTA** `NpcController`: giro automático antes del final de plataforma. Detectar la orilla con el AABB de la plataforma y usar un offset para cambiar de dirección antes de caer. Dar más margen a personajes de un solo salto (`Person`/`Fighter`), que no pueden recuperarse en el aire; `PowerFighter` tiene menos riesgo por su segundo salto. Implementación y tuneo pendientes (`2026-12-02`).
+
 #### `2026-11`
 
 - `PersonType.FIGHTER` **FALTA**: el configurer sabe construirlo y el debug ya lo usa, pero la selección sigue emitiendo `POWER_FIGHTER`; falta un productor real de `FIGHTER` en la selección (`2026-11-30`).

@@ -488,7 +488,6 @@ func _set_attack(states: MoveStates) -> void:
 func _cancel_attack(signals: VerticalForceSignals, states: MoveStates):
 	# Verificar attack
 	if _current_attack == null:
-		_clear_hitboxes_damages() # Forzar limpieza de ataque.
 		return
 	
 	# Lo que pasa con ataques genericos
@@ -956,7 +955,6 @@ func _process_action(delta: float, frame: FrameMotionSignals) -> void:
 	if grab_or_shield or _rolling():
 		# Anular ataque si se hace grab, escudo, o rueda.
 		_current_attack = null
-		_clear_hitboxes_damages()
 	else:
 		# Solo permitir atacar cuando no se hace grab o se pone escudo
 		_fight_move(delta, frame.vertical_force_signals, frame.move_states)
@@ -987,6 +985,10 @@ func _process_action(delta: float, frame: FrameMotionSignals) -> void:
 	# Reiniciar contador de saltos hechos con ataque
 	if _holding_onto_the_ledge():
 		_attack_jump_count = 0
+
+	# Borrar hitbox damages cuando no existe ataque. Al ultimo para asegurar que se borren.
+	if _current_attack == null:
+		_clear_hitboxes_damages()
 
 func _cancel_action(frame: FrameMotionSignals) -> void:
 	# Anular ataque, grab, y shield
