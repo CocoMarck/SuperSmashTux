@@ -65,6 +65,16 @@ func _get_spawn_points() -> Array[SpawnPoint]:
 func _get_all_materials() -> Array[Material]:
 	return [SLOT_1_MATERIAL, SLOT_2_MATERIAL, SLOT_3_MATERIAL, SLOT_4_MATERIAL]
 
+# Funciones utilidades
+func _get_play_area_bounds() -> AABB:
+	# Crash si play area no tiene `CollisionShape3D` como hijo.
+	var collision_shape = _play_area.get_node("CollisionShape3D")
+
+	# Obtener area bounds, el shape tiene que ser un `BoxShape3D`.
+	assert(collision_shape.shape is BoxShape3D, "Play Arrea Shape, need to be `BoxShape`")
+	var size: Vector3 = collision_shape.shape.size * collision_shape.global_basis.get_scale()
+	return AABB(collision_shape.global_position -(size*0.5), size)
+
 # Funciones | Spawneo y vidas
 func _spawn_all_persons() -> void:
 	'''
@@ -273,7 +283,7 @@ func set_hud(hud: FightHud):
 # Funciones | Inicializar y procesar
 func _ready() -> void:
 	# Establecer propiedades dependencia
-	_play_area_bounds = GlobalUtils.get_box_bounds(GlobalUtils.get_first_collision_shape(_play_area))
+	_play_area_bounds = _get_play_area_bounds()
 
 	# Información de juego
 	_lives_manager.setup(self, _play_area_bounds)

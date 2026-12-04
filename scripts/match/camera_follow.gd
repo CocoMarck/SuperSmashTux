@@ -39,6 +39,15 @@ var _focus_cache: Array[Node3D] = []
 var _shake_end_time_msec: int = 0
 
 # Funciones | Ayudantes
+func _get_camera_area_bounds() -> AABB:
+	# Si no tiene `CollisionShape3D` da crash
+	var collision_shape: CollisionShape3D = camera_area.get_node("CollisionShape3D")
+
+	# Obtener area bounds, el shape tiene que ser un `BoxShape3D`.
+	assert(collision_shape.shape is BoxShape3D, "Play Area Shape, need to be `BoxShape`")
+	var size: Vector3 = collision_shape.shape.size * collision_shape.global_basis.get_scale()
+	return AABB(collision_shape.global_position -(size*0.5), size)
+
 func _distance_for_size(size: Vector2, aspect: float, half_fov_tan: float) -> float:
 	'''Distancia pa que un rect quepa en el fov. El ancho depende del aspecto; el alto no, porque el fov es vertical.'''
 	var half := size * 0.5
@@ -143,7 +152,7 @@ func _ready() -> void:
 	'''
 	# Camera 3D
 	_camera.current = true
-	_camera_area_bounds = GlobalUtils.get_box_bounds(GlobalUtils.get_first_collision_shape(camera_area))
+	_camera_area_bounds = _get_camera_area_bounds()
 	# Movimiento de la camara
 	_position = Vector2(global_position.x, global_position.y)
 	_distance = _camera.position.z

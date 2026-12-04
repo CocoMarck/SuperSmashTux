@@ -244,3 +244,5 @@ en backlog. Ver [nota-person-type-por-slot.md](nota-person-type-por-slot.md).
   para sí mismo, y avisa.
 - **Un `GameManager` que crece.** Si le estás agregando una sección nueva, probablemente es un
   módulo nuevo.
+- **No delegar bounds/AABB a una utilidad global.** `GameManager` y `CameraFollow` calculan sus
+  propios límites; ver [nota-bounds-aabb.md](nota-bounds-aabb.md).
