@@ -40,8 +40,9 @@ Se llama **antes de construir el frame**, no al final como se propuso al inicio.
 
 ## Qué hace `NpcController` hoy
 
-- **Detección**: `DetectionArea` (`Area3D` creada en `_ready`), revisada cada `_detection_interval` (0.1 s). Separa `Platform` y `Person`.
-- **Recovery**: en el aire o colgado de una orilla, camina hacia la plataforma más cercana y, si está arriba de él, activa `_turbo_jump`: salto en el piso, saltos en el aire al llegar a la altura máxima estimada (`_calcule_max_jump_height_frames`) y, con los saltos agotados, `_move_up` + `_power_attack` (ataque de poder hacia arriba con `jump_power`, el "tercer salto").
+- **Detección**: `DetectionArea` (`Area3D` creada en `_ready`), revisada cada `_detection_interval` (0.1 s). Separa `Platform` y `Person` en `_detected_platforms: Array[Platform]` y `_detected_persons: Array[Person]`.
+- **Recovery**: en el aire o colgado de una orilla, camina hacia la plataforma más cercana y, si está arriba de él, activa `_turbo_jump`: salto en el piso, saltos en el aire al llegar a la altura máxima estimada (`_calcule_max_jump_height_frames`) y, con los saltos agotados, `_move_up` + `_power_attack` (ataque de poder hacia arriba con `jump_power`, el "tercer salto"). `_get_nearest_platform_position()` elige por distancia 2D y `_get_platfrom_recovery_target()` apunta dentro del AABB de la plataforma (clamp con margen `0.35`).
+- **Giro en orilla**: cuando está en piso, lee `_person.last_collider`; si es `Platform`, calcula su AABB y voltea con `_invert_horizontal_move()` al acercarse al borde: `position.x >= aabb.end.x - 1.0` yendo a la derecha, o `position.x <= aabb.position.x + 1.0` yendo a la izquierda. El umbral `1.0` es fijo.
 - **Vagabundeo**: fuera del recovery, cambia dirección y velocidad (idle, run, walk, crouch) con temporizadores aleatorios.
 - **Ataque por cercanía**: si hay un `Person` a diferencia promedio XYZ <= 0.4 (`_get_very_close_person_position`), se queda quieto y pone `_attack = true`.
 
@@ -50,7 +51,9 @@ El `_attack` viaja como bool de un frame porque `reset_input()` lo baja cada fra
 ## Pendiente
 
 - **Escudo y agarre**: el NPC aún no usa `_shield` ni `_grab`.
-- **Detección con bordes reales** (AABB en vez de solo el centro): ver `docs/ia/nota-npc-aabb-deteccion.md`.
+- **Detección AABB generalista**: recovery y giro ya usan AABB, pero el camino principal sigue tipado a `Platform`; `_get_nodes_aabbs()` existe y no es el flujo que se usa. Falta extenderlo a otros nodos. Detalle en `docs/ia/nota-npc-aabb-deteccion.md`.
+- **Tuneo del margen de orilla**: el `1.0` es fijo; falta dar más margen a personajes de un solo salto (`Person`/`Fighter`) porque `PowerFighter` tiene menos riesgo con su segundo salto.
+- **Known issue del giro**: los dos `if` del bloque de orilla son independientes; en una plataforma angosta pueden voltear dos veces en el mismo frame. Debería ser `elif`.
 - **Modularizar** `NpcController.get_input`: hoy es un solo método largo.
 
 ## Migración a `NpcController` (aplicada, 2026-11-16)
@@ -87,6 +90,7 @@ general en [../arquitectura/nota-power-fighter-controller.md](../arquitectura/no
 - `get_input` devuelve el `MoveInput` **reutilizado** del controller (`_input`), igual que
   `PlayerController`. No crear uno nuevo por frame.
 - El nombre de clase es `NpcController` (no `NPCController`); el player es `PlayerController`.
+- **`_person`** es un getter privado que devuelve `get_parent()` tipado como `Person` (`npc_controller.gd:63-66`). El controller asume que su padre es `Person`; si no lo es, revienta.
 
 ### Ya resuelto (2026-11-16)
 

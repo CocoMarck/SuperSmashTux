@@ -2,7 +2,7 @@
 
 > `Person` (`scripts/characters/person.gd:1`) es la capa base de los peleadores: hereda `GravityBody3D` (`person.gd:2`) y concentra movimiento 2D en mundo 3D, saltos, orillas, one-way platforms, daño recibido, stuns, audio de movimiento y el pipeline del frame. No decide ataques (`Fighter`) ni rol (lo decide un `PersonController3D` hijo).
 >
-> Verificado contra el working tree del 2026-11-30; incluye `rising without jumping` y el fix de orilla con `hanging`.
+> Verificado contra el working tree del 2026-12-04; incluye `rising without jumping`, el fix de orilla con `hanging` y `last_collider`.
 >
 > Rutas: `scripts/characters/person.gd`, `scripts/characters/gravity_body_3d.gd`, `scripts/characters/fighter.gd`, `scripts/characters/power_fighter.gd`, `scripts/match/person_configurer.gd`, `scripts/match/game_manager.gd`, `scripts/match/lives_manager.gd`, `scripts/match/spawn_point.gd`, `scripts/combat/hitbox_damage.gd`, `scripts/ui/fight_hud.gd`, `docs/arquitectura/arquitectura-personajes.md`, `docs/arquitectura/nota-person-configurer.md`, `docs/arquitectura/nota-person-type-por-slot.md`, `docs/combate/nota-knockback-acumulativo.md`, `docs/arte/audio.md`.
 
@@ -22,7 +22,8 @@
 | `stream_jump`, `stream_step`, `stream_land`, `stream_hit` (`@export`) | `person.gd:38-41` | `_movement_sounds()` (`person.gd:1189-1204`) | `AudioStreamRandomizer`; un solo `AudioStreamPlayer3D` en `person.gd:59`. Detalle en [audio.md](../arte/audio.md). |
 | `block_move` | `person.gd:44` | Solo el comentario de `GameManager._set_persons_frozen()` (`game_manager.gd:179-187`) | Sin lectores reales. El congelamiento usa `process_mode`, no este flag. |
 | `grabbed` | `person.gd:122` | `Fighter` (`fighter.gd:831-854`), `_block_inputs()` (`person.gd:451`), `_not_normal_move_anim()` (`person.gd:1116`) | Lo escribe `Fighter`; `Person` lo lee para inputs, animación y KO. |
-| `controller` | `person.gd:171-181` | `create()` (`person_configurer.gd:55-62`), `SpawnPoint` (`spawn_point.gd:23`), `LivesManager` (`lives_manager.gd:108-112`) | El setter libera el controller anterior y mete el nuevo como hijo. Lo consume `_process_controller()` (`person.gd:1264`). `FightHud` ya no lo inspecciona: recibe `is_player` en `person_spawned`. |
+| `controller` | `person.gd:171-181` | `create()` (`person_configurer.gd:55-62`), `SpawnPoint` (`spawn_point.gd:23`), `LivesManager` (`lives_manager.gd:108-112`) | El setter libera el controller anterior y mete el nuevo como hijo. Lo consume `_process_controller()` (`person.gd:1274`). `FightHud` ya no lo inspecciona: recibe `is_player` en `person_spawned`. |
+| `last_collider` (heredado de `GravityBody3D`) | `gravity_body_3d.gd:25-27` | `NpcController.get_input()` (`npc_controller.gd:384-393`) | Último collider de `move_and_slide()`; se actualiza en `_set_last_collider()` (`gravity_body_3d.gd:139-145`) y `Person._build_frame()` lo refresca (`person.gd:1051`). Solo se escribe cuando el frame reporta piso/techo/pared. |
 | `set_material()` | `person.gd:226` | Llamada comentada en `game_manager.gd:97` | Asigna `_mesh_instance.material_override` (`person.gd:234`); hoy nadie la invoca en caliente. |
 | `set_mesh()` | `person.gd:236` | Sin llamadas; el cfg reemplaza el modelo en `_build_instance()` (`person_configurer.gd:74-89`) | Cambia `_mesh_instance.mesh` y depende de que `_ready()` ya haya resuelto nodos. |
 | `respawn()` | `person.gd:243` | `_handle_death()` de `LivesManager` (`lives_manager.gd:87`) | Reinicia posición, `_target_velocity`, daño, saltos, `grabbed`, stuns, orilla y first frames (`person.gd:266`); además reengancha `_horizontal_move` y `_allow_jump` (`person.gd:248-249`). |
@@ -37,22 +38,22 @@
 Orden exacto de `_physics_process()` (`person.gd:1269-1308`):
 
 ```text
-_process_controller(delta, _last_frame)   # person.gd:1274
-_build_frame(delta)                       # person.gd:1277
-_tick_frame(delta, frame)                 # person.gd:1278
-_process_action(delta, frame)             # person.gd:1281
-_process_damage(delta, frame)             # person.gd:1284
-_cancel_action(frame)                     # person.gd:1287
-_process_visual(frame)                    # person.gd:1290
-_animate(delta, frame)                    # person.gd:1293
-_process_first_frame_of_event(delta, frame) # person.gd:1296
-_process_effects(delta)                   # person.gd:1299
-_process_sound(delta, frame)              # person.gd:1302
-_commit_frame(delta, frame)               # person.gd:1305
-_last_frame = frame                       # person.gd:1308
+_process_controller(delta, _last_frame)   # person.gd:1284
+_build_frame(delta)                       # person.gd:1287
+_tick_frame(delta, frame)                 # person.gd:1288
+_process_action(delta, frame)             # person.gd:1291
+_process_damage(delta, frame)             # person.gd:1294
+_cancel_action(frame)                     # person.gd:1297
+_process_visual(frame)                    # person.gd:1300
+_animate(delta, frame)                    # person.gd:1303
+_process_first_frame_of_event(delta, frame) # person.gd:1306
+_process_effects(delta)                   # person.gd:1309
+_process_sound(delta, frame)              # person.gd:1312
+_commit_frame(delta, frame)               # person.gd:1315
+_last_frame = frame                       # person.gd:1318
 ```
 
-`_build_frame()` (`person.gd:1034`) corre one-way → `_vertical_force()` → `_move()` → `_get_move_states()` y reafirma `move_states.hanging` (`person.gd:1039-1047`). `_commit_frame()` (`person.gd:1146`) empuja bodies, copia `_target_velocity` a `velocity`, hace `move_and_slide()` y fija la Z. `_last_frame` (`person.gd:164`) se asigna al final del `_physics_process()` (`person.gd:1314`) para que lo lea el controller en el próximo frame.
+`_build_frame()` (`person.gd:1037`) corre one-way → `_vertical_force()` → `_move()` → `_get_move_states()`, reafirma `move_states.hanging` y refresca `last_collider` con `_set_last_collider()` (`person.gd:1042-1051`). `_commit_frame()` (`person.gd:1150`) empuja bodies, copia `_target_velocity` a `velocity`, hace `move_and_slide()` y fija la Z. `_last_frame` (`person.gd:164`) se asigna al final del `_physics_process()` (`person.gd:1318`) para que lo lea el controller en el próximo frame.
 
 Hooks overridables por `Fighter`:
 
@@ -86,8 +87,9 @@ Hooks overridables por `Fighter`:
 ## Invariantes
 
 - **`$CollisionShape3D`**: lo exige `GravityBody3D._ready()` (`gravity_body_3d.gd:118-121`). De ahí salen `get_width()`, `get_height()`, `_get_feet_position()` y `_get_head_y()` (`gravity_body_3d.gd:24-41`, `gravity_body_3d.gd:104-109`).
-- **`_target_velocity`**: pertenece a `GravityBody3D` (`gravity_body_3d.gd:14`). `Person` la escribe en `_move()` (`person.gd:571`), `_apply_hitstun()` (`person.gd:863-868`), `respawn()` (`person.gd:250`) y `_commit_frame()` (`person.gd:1146`); `velocity` solo se asigna en el commit (`person.gd:1146`).
-- **Z segura**: `_safe_z_coord` (`person.gd:51`) se captura en `_ready()` (`person.gd:1009`) y se fuerza en `_ensure_safe_z_coord()` (`person.gd:971`), llamado desde `_commit_frame()` (`person.gd:1148`).
+- **`_target_velocity`**: pertenece a `GravityBody3D` (`gravity_body_3d.gd:14`). `Person` la escribe en `_move()` (`person.gd:571`), `_apply_hitstun()` (`person.gd:863-868`), `respawn()` (`person.gd:250`) y `_commit_frame()` (`person.gd:1150`); `velocity` solo se asigna en el commit (`person.gd:1150`).
+- **`last_collider`**: vive en `GravityBody3D` (`gravity_body_3d.gd:22`) y se expone con getter (`gravity_body_3d.gd:25-27`). `_set_last_collider()` (`gravity_body_3d.gd:139-145`) solo lo escribe si el frame reporta piso/techo/pared y hay una colisión de `move_and_slide()`; usa la última. `Person._build_frame()` lo refresca (`person.gd:1051`) y `NpcController` lo consume para el giro de orilla (`npc_controller.gd:384-393`). Como el controller lee `_last_frame`, el valor puede venir del frame anterior.
+- **Z segura**: `_safe_z_coord` (`person.gd:51`) se captura en `_ready()` (`person.gd:1019`) y se fuerza en `_ensure_safe_z_coord()` (`person.gd:981`), llamado desde `_commit_frame()` (`person.gd:1158`).
 - **Jerarquía del modelo**: `Visual → get_child(0) → Pivot → Skeleton3D → MeshInstance3D`, con `AnimationPlayer` hijo del modelo (`person.gd:1015-1020`). `_build_instance()` (`person_configurer.gd:74-89`) depende del mismo orden. Contrato en [asset-personaje.md](../arte/asset-personaje.md).
 - **`standard` sin cfg**: es base/dummy a propósito; no migrar sus defaults a cfg "por higiene". Detalle y invariante completa en [nota-person-configurer.md](nota-person-configurer.md). El tipo del slot puede cambiar la capa sin inventar cfg; ver [nota-person-type-por-slot.md](nota-person-type-por-slot.md).
 

@@ -144,6 +144,10 @@ el segundo intento seguido sin tocar piso) el ataque se corta (`_attack_count = 
 contador se reinicia al tocar piso, al recibir golpe (`_reset_counts_by_impact`) y al agarrarse de
 una orilla.
 
+Además, si te pegan en el aire y el ataque saltarín vigente se cancela, `Fighter._cancel_action()`
+pone `_last_attack = null` (`fighter.gd:1008-1016`). Así `_can_attack()` permite reintentar el ataque
+sin esperar un aterrizaje limpio, aunque `_first_frame_on_floor` no se active por el daño.
+
 **Ningún ataque de `Attacks` tiene `jump_power`** (todos usan el default `0.0`): hoy solo lo usan los
 power attacks `up` y `air_up` de `PowerFighter`.
 
@@ -162,7 +166,10 @@ Casos:
 | Ataque aéreo en el aire | sigue; además `_direction.x = 0` |
 
 Otras cancelaciones, en `_cancel_action()` (corre al final del `_physics_process`): hitstun
-(`taking_damage()`), colgado de orilla, rodando, agarrando o KO anulan el ataque y limpian hitboxes.
+(`taking_damage()`), colgado de orilla, rodando, agarrando o KO anulan el ataque; al final, si no
+quedó ataque activo, se limpian hitboxes (`fighter.gd:1009-1010`). Si el último ataque era saltarín
+y el golpe ocurre en el aire, también se anula `_last_attack` para permitir reintentarlo
+(`fighter.gd:1012-1016`).
 Excepción: con **heavy hitstun en el aire** y un ataque aéreo, solo se limpia el estado de heavy
 hitstun una vez que lleva `GameBalance.ABLE_TO_ATTACK_WITH_HITSTUN_DURATION` (0.5 s) en el aire —
 permite contraatacar en el aire después de un golpe fuerte.

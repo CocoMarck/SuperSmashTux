@@ -162,7 +162,10 @@
 
 #### `2026-12`
 
-- **FALTA** `NpcController`: giro automático antes del final de plataforma. Detectar la orilla con el AABB de la plataforma y usar un offset para cambiar de dirección antes de caer. Dar más margen a personajes de un solo salto (`Person`/`Fighter`), que no pueden recuperarse en el aire; `PowerFighter` tiene menos riesgo por su segundo salto. Implementación y tuneo pendientes (`2026-12-02`).
+- `NpcController` giro en orilla **LISTO (código)**: usa `_person.last_collider` y, si es `Platform`, su AABB para voltear antes de caer; solo aplica en piso y con umbral fijo de `1.0`. El recovery apunta a `_get_platfrom_recovery_target()`, que hace clamp dentro del AABB con margen `0.35`. Falta tunear el margen por tipo de personaje y queda como known issue el doble `if` que puede voltear dos veces en plataformas angostas (`2026-12-04`).
+- Detección AABB **LISTO (parcial)**: ya se usa para recovery y giro del `NpcController`; falta generalizarla a otros nodos y quitar el tipado directo a `Platform` del camino principal (`2026-12-04`).
+- `GravityBody3D` / `Person` `last_collider` **LISTO**: `last_collider` expone la última colisión de `move_and_slide()` cuando hay piso/techo/pared; `Person._build_frame()` lo refresca cada frame y `NpcController` lo consume para el giro (`2026-12-04`).
+- `Fighter` ataque saltarín **LISTO**: `_clear_hitboxes_damages()` corre al final de `_cancel_action()` cuando no hay ataque activo; si te pegan en el aire y el último ataque era saltarín, `_last_attack` se anula para permitir reintentarlo. El contador `_attack_jump_count` sigue reiniciándose por `_reset_counts_by_impact()` (`2026-12-04`).
 
 #### `2026-11`
 
@@ -184,5 +187,3 @@
 - Heavy hitstun **KNOWN ISSUE / TUNEO**: el umbral actual no es una decisión fija; puede migrar a porcentaje de daño o a una propiedad dedicada para hitstun acumulativo (`2026-11-24`).
 
 - UI full inglés **FALTA**: la UI ya trae textos en inglés sueltos (`Start`, `Controls`, `Back to menu`), pero siguen muchos literales en español en `.gd` y `.tscn` (`2026-11-21`).
-
-- **FALTA** `NpcController`: Detección de posiciones con `AABB detection`.

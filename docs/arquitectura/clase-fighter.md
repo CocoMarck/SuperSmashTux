@@ -1,7 +1,7 @@
 # Clase: `Fighter`
 
 > Capa de combate de los peleadores: elige y ejecuta `FightMove`, spawnea hitboxes de daño, sostiene escudo/rodada y agarra/lanza a la víctima. Es hija de `Person` (`fighter.gd:1-2`) y base de `PowerFighter`; el rol (jugador/NPC) vive en un controller hijo, no en la herencia.
-> Verificado contra el working tree el 2026-11-30.
+> Verificado contra el working tree el 2026-12-04.
 > Rutas: `scripts/characters/fighter.gd`, `scripts/characters/person.gd`, `scripts/characters/power_fighter.gd`, `scripts/helpers/combat/fight_move.gd`, `scripts/helpers/characters/character_registry.gd`, `scripts/combat/hitbox_grab.gd`, `scripts/match/person_configurer.gd`, `scripts/ui/fight_hud.gd`, `docs/combate/nota-ataques.md`, `docs/combate/hitbox.md`, `docs/combate/normal-and-power-attacks-moves.md`, `docs/arquitectura/arquitectura-personajes.md`, `docs/arquitectura/nota-person-configurer.md`, `docs/arquitectura/nota-person-type-por-slot.md`.
 
 ## Resumen
@@ -31,18 +31,18 @@ Sobrescrituras presentes en `Fighter`:
 | Hook | Línea | Qué mete |
 |---|---|---|
 | `_false_inputs()` | `fighter.gd:329` | Apaga `_attack` y `_grab`; conserva `_shield` a propósito para absorber golpe al poner escudo. |
-| `_reset_counts_by_impact()` | `fighter.gd:909` | Reinicia `_attack_jump_count` al recibir impacto (`person.gd:1061`). |
-| `_reset_counts_by_move_state()` | `fighter.gd:913` | Resetea y hace tick del combo neutral. |
-| `_process_action()` | `fighter.gd:920` | Aquí vive el ciclo de pelea: grab, shield, roll, `_fight_move()`, bloqueo de inputs. Al final recalcula `_horizontal_move` y `_allow_jump` según ataque/grab/escudo/roll (`fighter.gd:963-972`). |
-| `_collect_controller_input()` | `fighter.gd:1062` | Sobre el copiado base de `Person`, agrega `_attack`, `_grab` y `_shield` desde `MoveInput`. |
-| `_cancel_action()` | `fighter.gd:985` | Cancela por daño, orilla, rodada, grab o KO. Si hay heavy hitstun en aire con un `air_attack` y `air_count` suficiente, limpia el heavy en vez de cancelar (`fighter.gd:996-1000`). |
-| `_need_another_middle_stun()` | `fighter.gd:1005` | Mete blockstun de escudo dentro de `_process_stun()` (`person.gd:1078`). |
-| `_not_normal_move_anim()` | `fighter.gd:1011` | Rama de animaciones especiales antes que el movimiento normal. |
-| `_process_visual()` | `fighter.gd:1043` | Visibilidad y tamaño del mesh del escudo. |
-| `_attack_sounds()` | `fighter.gd:1046` | Dispara `stream_attack` según las dos listas exportadas. |
-| `_clean_first_frame_of_event()` | `fighter.gd:1057` | Llama a `super()` y limpia los dos first frames locales. |
+| `_reset_counts_by_impact()` | `fighter.gd:914` | Reinicia `_attack_jump_count` al recibir impacto (`person.gd:1061`). |
+| `_reset_counts_by_move_state()` | `fighter.gd:918` | Resetea y hace tick del combo neutral. |
+| `_process_action()` | `fighter.gd:925` | Aquí vive el ciclo de pelea: grab, shield, roll, `_fight_move()`, bloqueo de inputs. Al final recalcula `_horizontal_move` y `_allow_jump` según ataque/grab/escudo/roll (`fighter.gd:967-976`). |
+| `_collect_controller_input()` | `fighter.gd:1075` | Sobre el copiado base de `Person`, agrega `_attack`, `_grab` y `_shield` desde `MoveInput`. |
+| `_cancel_action()` | `fighter.gd:989` | Cancela por daño, orilla, rodada, grab o KO. Si hay heavy hitstun en aire con un `air_attack` y `air_count` suficiente, limpia el heavy en vez de cancelar (`fighter.gd:1000-1004`). Si no queda ataque activo, limpia hitboxes y, si el daño ocurre en aire con último ataque saltarín, anula `_last_attack` para permitir reintento (`fighter.gd:1008-1016`). |
+| `_need_another_middle_stun()` | `fighter.gd:1018` | Mete blockstun de escudo dentro de `_process_stun()` (`person.gd:1078`). |
+| `_not_normal_move_anim()` | `fighter.gd:1024` | Rama de animaciones especiales antes que el movimiento normal. |
+| `_process_visual()` | `fighter.gd:1056` | Visibilidad y tamaño del mesh del escudo. |
+| `_attack_sounds()` | `fighter.gd:1059` | Dispara `stream_attack` según las dos listas exportadas. |
+| `_clean_first_frame_of_event()` | `fighter.gd:1070` | Llama a `super()` y limpia los dos first frames locales. |
 
-Además, `_ready()` (`fighter.gd:893`) llama a `super()` y prepara el mesh del escudo y `_neutral_combo_attacks`.
+Además, `_ready()` (`fighter.gd:898`) llama a `super()` y prepara el mesh del escudo y `_neutral_combo_attacks`.
 
 `Fighter` ya no sobrescribe `_process_attack` ni `_process_stun` como hooks de `Person`: `_process_stun()` sigue en `person.gd:1066` y `Person` no define `_process_attack()`. Lo que hay es un **helper propio**, `Fighter._process_attack()` (`fighter.gd:459`), invocado desde `_set_attack()` (`fighter.gd:477`). Ojo: `../combate/nota-ataques.md:221` describe un override de `_process_attack()` en `PowerFighter` que ya no corresponde al código actual.
 
@@ -50,13 +50,14 @@ Hook propio para la extensión: `_init_power_attack_by_move(direction_buffered, 
 
 ## Estado interno y game feel
 
-- **Ciclo de ataque**: `_process_action()` (`fighter.gd:920`) → `_fight_move()` (`fighter.gd:533`) → `_set_attack()` (`fighter.gd:468`) → `_cancel_attack()` (`fighter.gd:488`) → ejecución en `_fight_move()` (`fighter.gd:552-620`). `_set_attack()` exige `_attack` y `_current_attack == null`, elige por `MoveStates`, reinicia `_attack_count`, limpia `_spawned_hitbox_ids` y apaga la anim de air jump (`fighter.gd:423-485`). El detalle de selección y timing está en [nota-ataques.md](../combate/nota-ataques.md).
+- **Ciclo de ataque**: `_process_action()` (`fighter.gd:925`) → `_fight_move()` (`fighter.gd:533`) → `_set_attack()` (`fighter.gd:468`) → `_cancel_attack()` (`fighter.gd:488`) → ejecución en `_fight_move()` (`fighter.gd:552-620`). `_set_attack()` exige `_attack` y `_current_attack == null`, elige por `MoveStates`, reinicia `_attack_count`, limpia `_spawned_hitbox_ids` y apaga la anim de air jump (`fighter.gd:423-485`). El detalle de selección y timing está en [nota-ataques.md](../combate/nota-ataques.md).
 - **Gate `_can_attack()`** (`fighter.gd:417-421`): bloquea iniciar ataque mientras `_having_to_detect_attack_jump` y el último ataque sea saltarín; libera el flag cuando `_first_frame_on_floor` está activo (`person.gd:1152-1155`), no con `_first_frame_on_foot`.
-- **Castigo por ataque saltarín**: se detecta con `jump_power > 0` en `_is_attack_jump()` (`fighter.gd:411`). En el primer frame se guardan `_last_attack` y `_having_to_detect_attack_jump` (`fighter.gd:623-625`). En ejecución, si pasa el límite se corta el ataque (`fighter.gd:569-571`); si no, aplica `jump_power` a `_target_velocity.y`, fuerza dirección y agota los saltos (`fighter.gd:574-591`).
-- **Conteo/límite de attack jumps**: `_attack_jump_count` (`fighter.gd:60`), `_attack_jump_limit_reached()` (`fighter.gd:409`), incremento en first frame (`fighter.gd:566-567`) y reseteos al tocar piso (`fighter.gd:544-545`), al recibir impacto (`fighter.gd:909-911`) y al colgarse de una orilla (`fighter.gd:981-983`).
-- **Combo neutral**: `_neutral_combo_attacks` se arma en `_ready()` (`fighter.gd:905`) con las referencias de `attacks.neutral1/2/3`; `_process_neutral_combo()` (`fighter.gd:522`) cuenta en el primer frame, y `_reset_neutral_combo_count()` / `_tick_neutral_combo_reset()` (`fighter.gd:514-520`) lo reinician por estado o por tiempo.
-- **Spawn de hitboxes**: por cada `HitboxMove`, `get_time_ratio()` (`fight_move.gd:83`) define la ventana y `_spawn_hitboxes_damages()` (`fighter.gd:336`) crea el `HitboxDamage`. Los ids se controlan con `_spawned_hitbox_ids` (`fighter.gd:322`), limpios al arrancar ataque (`fighter.gd:484`) y con guard de spawn en `fighter.gd:617-620`. Contrato completo en [hitbox.md](../combate/hitbox.md).
-- **Limpieza**: `_clear_hitboxes_damages()` (`fighter.gd:371`) hace `queue_free()` de los hitboxes no-gravedad y vacía el arreglo; `_clean_hitboxes_damages()` (`fighter.gd:382`) solo filtra referencias nulas del arreglo. No son intercambiables.
+- **Castigo por ataque saltarín**: se detecta con `jump_power > 0` en `_is_attack_jump()` (`fighter.gd:411`). En el primer frame se guardan `_last_attack` y `_having_to_detect_attack_jump` (`fighter.gd:628-630`). En ejecución, si pasa el límite se corta el ataque (`fighter.gd:574-575`); si no, aplica `jump_power` a `_target_velocity.y`, fuerza dirección y agota los saltos (`fighter.gd:577-596`).
+- **Conteo/límite de attack jumps**: `_attack_jump_count` (`fighter.gd:60`), `_attack_jump_limit_reached()` (`fighter.gd:409`), incremento en first frame (`fighter.gd:571-572`) y reseteos al tocar piso (`fighter.gd:544-545`), al recibir impacto (`fighter.gd:914-916`) y al colgarse de una orilla (`fighter.gd:986-987`).
+- **Reset al perder ataque saltarín en aire**: si `taking_damage()`, `_is_last_attack_jump()` y no `on_floor` cuando `_cancel_action()` deja `_current_attack == null`, se hace `_last_attack = null` (`fighter.gd:1008-1016`). Así `_can_attack()` deja de bloquear aunque `_first_frame_on_floor` no llegue por el daño; el contador `_attack_jump_count` lo sigue reiniciando `Person` con `_reset_counts_by_impact()`.
+- **Combo neutral**: `_neutral_combo_attacks` se arma en `_ready()` (`fighter.gd:910`) con las referencias de `attacks.neutral1/2/3`; `_process_neutral_combo()` (`fighter.gd:522`) cuenta en el primer frame, y `_reset_neutral_combo_count()` / `_tick_neutral_combo_reset()` (`fighter.gd:514-520`) lo reinician por estado o por tiempo.
+- **Spawn de hitboxes**: por cada `HitboxMove`, `get_time_ratio()` (`fight_move.gd:83`) define la ventana y `_spawn_hitboxes_damages()` (`fighter.gd:336`) crea el `HitboxDamage`. Los ids se controlan con `_spawned_hitbox_ids` (`fighter.gd:322`), limpios al arrancar ataque (`fighter.gd:484`) y con guard de spawn en `fighter.gd:622-625`. Contrato completo en [hitbox.md](../combate/hitbox.md).
+- **Limpieza**: `_clear_hitboxes_damages()` (`fighter.gd:371`) hace `queue_free()` de los hitboxes no-gravedad y vacía el arreglo; `_clean_hitboxes_damages()` (`fighter.gd:382`) solo filtra referencias nulas del arreglo. No son intercambiables. `_cancel_action()` vuelve a llamar a `_clear_hitboxes_damages()` al final si no quedó ataque activo (`fighter.gd:1009-1010`).
 - **Shield / blockstun / pushback / regeneración**: `_with_shield()` (`fighter.gd:766`) define cuándo está activo; `_shield_defence()` (`fighter.gd:737`) anula daño y cobra duración; `_shield_blockstun_active()` (`fighter.gd:671`) y `_apply_shield_pushback()` (`fighter.gd:748`) gobiernan el bloqueo; `_shield_regeneration()` (`fighter.gd:674`) y `_shield_move()` (`fighter.gd:693`) manejan desgaste y recarga.
 - **Roll**: `_roll_move()` (`fighter.gd:781`) elige forward/backward, cobra escudo y da inmunidad a daño y colisión de cuerpo (`fighter.gd:799-812`); `_rolling()` (`fighter.gd:778`) y `_roll_anim()` (`fighter.gd:814`) son sus consultas/visual.
 - **Grab / lanzamiento**: `_grab_move()` (`fighter.gd:641`) spawnea `HitboxGrab` en el piso; `grabbing_person()` (`fighter.gd:821`) coloca a la víctima; `_grabbing_move()` (`fighter.gd:860`) cancela el agarre o llama `set_thrown_move()` (`person.gd:819`) al presionar dirección.
@@ -88,9 +89,8 @@ Hook propio para la extensión: `_init_power_attack_by_move(direction_buffered, 
 - **Dirección Y del hitbox escalada `*0.1`**: magic number en `fighter.gd:614` (`direction.y = hitbox_move.direction.y * 0.1`). Conviene moverlo a data o a una constante con nombre antes de tocar tuneo.
 - **`grab_attack` / `immortal` en data sin aplicación clara**: existen en `FightMove` (`fight_move.gd:38`, `fight_move.gd:41`), el loader los lee del cfg (`character_registry.gd:177`, `character_registry.gd:182`, `character_registry.gd:193-196`) y los defaults del catálogo los ponen en `false`, pero el ciclo de `Fighter` nunca los consulta. El grab real sale del input `_grab`, no de un `FightMove`.
 - **Prints de debug**: `print(_current_attack.jump_power)` (`fighter.gd:576`) y `print(_current_attack.name)` (`fighter.gd:626`) siguen en la ruta caliente del ataque.
-- **Castigo de ataque saltarín colgable**: si el aterrizaje ocurre recibiendo daño, `_first_frame_on_floor` queda en `false` porque `Person` lo excluye con `not taking_damage()` (`person.gd:1152-1155`). Como `_can_attack()` solo libera `_having_to_detect_attack_jump` en ese first frame (`fighter.gd:419-421`), el flag se queda prendido y bloquea nuevos ataques hasta otro aterrizaje limpio.
 - **Flags `floor` / `foot` sin contrato cerrado**: `_can_attack()` depende de `_first_frame_on_floor` (`fighter.gd:419`) y `Person` usa `_first_frame_on_foot` para el game feel del salto (`person.gd:485`). Falta decidir si se consolidan o si se documenta la diferencia como contrato estable.
-- **Validar cancelación de heavy hitstun**: `_cancel_action()` permite atacar en aire con `air_attack` y `air_count` suficiente (`fighter.gd:996-1000`), mientras `_process_stun()` ya no corta con `return` después de heavy (`person.gd:1076-1082`). Confirmar que la interacción siga siendo la deseada antes de mover hooks.
+- **Validar cancelación de heavy hitstun**: `_cancel_action()` permite atacar en aire con `air_attack` y `air_count` suficiente (`fighter.gd:1000-1004`), mientras `_process_stun()` ya no corta con `return` después de heavy (`person.gd:1076-1082`). Confirmar que la interacción siga siendo la deseada antes de mover hooks.
 
 ## Ver también
 
