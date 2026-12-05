@@ -2,7 +2,7 @@ class_name NpcController
 extends PersonController3D
 
 '''
-No player controller
+No player controller. El parent de controller, debe ser un `Person`.
 
 # Recovery
 - Cuando el NPC detecta esta en el aire y detecta una plataforma cercana, intentara llegar a ella.
@@ -59,6 +59,11 @@ var _jump_intervals : Array[float] = [8.0, 5.5, 4.2]
 # Saltos interminables
 var _turbo_jump: bool = false
 var _count_jump_frames: int = 0
+
+# Getter privado | El papa de controller, debe ser objeto tipo `Person`.
+var _person: Person:
+	get:
+		return self.get_parent()
 
 # Funciones | Detección de objetos
 func _check_nearby_objects(delta: float) -> void:
@@ -360,8 +365,8 @@ func get_input(delta: float, frame: FrameMotionSignals) -> MoveInput:
 	if (
 		(_try_recovery and _detected_platforms.size() > 0) or 
 		frame.move_states.hanging):
-		var nearest_platform_position :Vector3 = _get_nearest_platform_position()
-		var direction :Vector3 = _directional_orientation_relative_to_oneself(
+		var nearest_platform_position: Vector3 = _get_nearest_platform_position()
+		var direction: Vector3 = _directional_orientation_relative_to_oneself(
 			nearest_platform_position)
 		if direction.x == 1.0:
 			_pin_left = false
@@ -374,6 +379,18 @@ func get_input(delta: float, frame: FrameMotionSignals) -> MoveInput:
 			_turbo_jump = true
 		#print("Posición de plataforma mas cercana: ", nearest_platform_position)
 		#print("Orientación a plataforma mas cercana: ", direction)
+	
+	# Voltear usando AABB cuando este cerca de la orilla.
+	if frame.vertical_force_signals.on_floor:
+		var collider: Object = _person.last_collider
+		if collider is Platform:
+			# Es plataforma, determinar con su aabb si esta cerca de la derecha, o de le izquierd, gg. Dependiendo si esta corriendo, caminando (su vel horizontal), meterle un tipo de offset.
+			var aabb: AABB = collider.get_aabb_global()
+			var position: Vector3 = global_position
+			if position.x >= aabb.end.x-1.0 and _pin_right:
+				_invert_horizontal_move()
+			if position.x <= aabb.position.x+1.0 and _pin_left:
+				_invert_horizontal_move()
 	
 	# Cambio de direccion y velocidad aleatorio.
 	if not _try_recovery:
@@ -416,9 +433,11 @@ func get_input(delta: float, frame: FrameMotionSignals) -> MoveInput:
 				else:
 					_input.jump = true
 					_count_jump_frames = 0
-		# Contar frames de salto.
+		# Contar frames de salto. Solo en el aire.
 		_count_jump_frames += 1
-	_input.move_down = _pin_down and not _turbo_jump # Pioridad a salto
+	else:
+		_count_jump_frames = 0 # Reset de conteo de saltos en el aire
+	_input.move_down = _pin_down and not _try_recovery # Pioridad a recovery
 
 	# Commit velocidad
 	if not _try_recovery:

@@ -1048,6 +1048,7 @@ func _build_frame(delta: float) -> FrameMotionSignals:
 	var jump_signals = JumpSignals.new(
 		_jump_count, _max_jumps, jump_impulse, fall_acceleration)
 	move_states.hanging = _holding_onto_the_ledge() # Update para AI, probablemente no se necesite.
+	_set_last_collider(vertical_force_signals)
 	return FrameMotionSignals.new({
 		"vertical_force_signals": vertical_force_signals,
 		"move_signals": move_signals, "move_states": move_states,
@@ -1075,7 +1076,7 @@ func _tick_frame(delta: float, frame: FrameMotionSignals) -> void:
 		# Forzar soltarse de ledge. Y bloquiar agarrarse del ledge.
 		_release_hanging_ledge()
 		_ledge_release_count = GameBalance.LEDGE_RELEASE_TIME
-		_reset_counts_by_impact() # Es para que fighter lo sobre escriba
+		_reset_counts_by_impact() # Es para que fighter lo sobreescriba
 		_hard_landing_time = 0.0 # Cancelar stun por caida alta.
 	_ledge_grab(delta, frame.vertical_force_signals, frame.move_signals)
 	_set_x_not_zero_value(frame.move_signals.direction)

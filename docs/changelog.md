@@ -153,14 +153,16 @@
 #### Fichas de estado de clases (`2026-11-26`)
 - `Person`, `Fighter` y `PowerFighter` **LISTO**: fichas nuevas en [clase-person.md](arquitectura/clase-person.md), [clase-fighter.md](arquitectura/clase-fighter.md) y [clase-power-fighter.md](arquitectura/clase-power-fighter.md), con hooks, estado interno, invariantes y deudas de refactor; enlaces cruzados mínimos.
 
+- `Platform` **LISTO (código)**: usa `$CollisionShape3D` fijo, exige `BoxShape3D` con `assert` y calcula su AABB directo sin `GlobalUtils`; el getter `_box` centraliza el cast. `GameManager` y `CameraFollow` ya calculan sus bounds con helpers propios (`2026-12-02`).
+    - La validación de tipo no busca evitar crash: busca afirmar la arquitectura y avisa con `assert` que no se meta geometría no soportada.
+
+- Regla de bounds/AABB **DOCUMENTADO**: cada dueño del área calcula su AABB/bounds de forma específica; no se delega en utilidades globales. Motivo: mantenimiento/debug local, menos indirección y rendimiento marginal; ver [nota-bounds-aabb.md](arquitectura/nota-bounds-aabb.md) (`2026-12-04`).
+
 ### FALTA / en progreso
 
 #### `2026-12`
 
 - **FALTA** `NpcController`: giro automático antes del final de plataforma. Detectar la orilla con el AABB de la plataforma y usar un offset para cambiar de dirección antes de caer. Dar más margen a personajes de un solo salto (`Person`/`Fighter`), que no pueden recuperarse en el aire; `PowerFighter` tiene menos riesgo por su segundo salto. Implementación y tuneo pendientes (`2026-12-02`).
-- `Platform` **LISTO (código)**: usa `$CollisionShape3D` fijo, exige `BoxShape3D` con `assert` y calcula su AABB directo sin `GlobalUtils`; el getter `_box` centraliza el cast. `GameManager` y `CameraFollow` ya calculan sus bounds con helpers propios (`2026-12-02`).
-    - La validación de tipo no busca evitar crash: busca afirmar la arquitectura y avisa con `assert` que no se meta geometría no soportada.
-- Regla de bounds/AABB **DOCUMENTADO**: cada dueño del área calcula su AABB/bounds de forma específica; no se delega en utilidades globales. Motivo: mantenimiento/debug local, menos indirección y rendimiento marginal; ver [nota-bounds-aabb.md](arquitectura/nota-bounds-aabb.md) (`2026-12-04`).
 
 #### `2026-11`
 

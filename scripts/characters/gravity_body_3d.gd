@@ -19,6 +19,12 @@ var _collision_shape: CollisionShape3D
 
 # Propiedades privadas | Colisiones
 var _immunity_to_body_collide :bool = false
+var _last_collider: Object = null
+
+# Propiedades publicas getters
+var last_collider: Object:
+	get:
+		return _last_collider
 
 # Funciones | Medidas del cuerpo
 func _get_feet_position() -> Vector3:
@@ -130,6 +136,15 @@ func get_aabb_global() -> AABB:
 		size = (_collision_shape.shape).size * scale
 	return AABB(_collision_shape.shape.global_position -size * 0.5, size)
 
+func _set_last_collider(signals: VerticalForceSignals) -> void:
+	# Establecer ultimo collider solo si esta en el piso.
+	if signals.on_floor or signals.on_ceiling or signals.on_wall:
+		var collision_count: int = get_slide_collision_count()
+		if collision_count > 0:
+			var collision := get_slide_collision(collision_count -1)
+			_last_collider = collision.get_collider()
+
+
 # Ready y physics process
 func _ready() -> void:
 	# El shape que se necesita si o si.
@@ -141,8 +156,11 @@ func _physics_process(delta: float) -> void:
 	Procesamiento de fisica.
 	Esto en realidad se debera remplazar. Pero sirve de ejemplo y de default process.
 	'''
-	_vertical_force(delta)
+	var signals: VerticalForceSignals = _vertical_force(delta)
 	
 	# Procesar todo
 	velocity = _target_velocity
 	move_and_slide()
+
+	# Obtener ultimo collider
+	_set_last_collider(signals)

@@ -986,10 +986,6 @@ func _process_action(delta: float, frame: FrameMotionSignals) -> void:
 	if _holding_onto_the_ledge():
 		_attack_jump_count = 0
 
-	# Borrar hitbox damages cuando no existe ataque. Al ultimo para asegurar que se borren.
-	if _current_attack == null:
-		_clear_hitboxes_damages()
-
 func _cancel_action(frame: FrameMotionSignals) -> void:
 	# Anular ataque, grab, y shield
 	_allow_shield = true and not grabbed
@@ -1008,7 +1004,16 @@ func _cancel_action(frame: FrameMotionSignals) -> void:
 				_clean_heavy_hitstun_state()
 		else:
 			_current_attack = null
-			_clear_hitboxes_damages()
+
+	# Borrar hitbox damages cuando no existe ataque. Al ultimo para asegurar que se borren.
+	if _current_attack == null:
+		_clear_hitboxes_damages()
+		
+		# Forzar poder usar otra vez ataque saltarin. El ataque actual es nulo, esta reciviendo daño, el ultimo ataque era saltarin, y esta en el aire.
+		if (
+			taking_damage() and _is_last_attack_jump() and 
+			not frame.vertical_force_signals.on_floor):
+			_last_attack = null # El reinicio de conteo de ataques saltarines, lo reinicia person con su hook `_reset_counts_by_impact()`
 
 func _need_another_middle_stun(delta: float, frame: FrameMotionSignals) -> bool:
 	if _shield_blockstun_active():
