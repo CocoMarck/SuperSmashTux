@@ -2,6 +2,12 @@
 
 [ext_resource type="PackedScene" uid="uid://bimdedgdrk485" path="res://assets/models/standard/standard_character_a_pose.glb" id="1_glb0"]
 [ext_resource type="Script" uid="uid://bsl1wkidbyp0v" path="res://scripts/characters/power_fighter.gd" id="1_h3aoa"]
+[ext_resource type="Script" uid="uid://cr6bpl8cwi3us" path="res://scripts/helpers/audio_bank_3d.gd" id="3_18p1h"]
+[ext_resource type="AudioStream" uid="uid://b13p58b711u1p" path="res://assets/audio/sfx/rand_step.tres" id="4_5u1m1"]
+[ext_resource type="AudioStream" uid="uid://bkar5f3ts5epc" path="res://assets/audio/sfx/rand_hit.tres" id="5_us08n"]
+[ext_resource type="AudioStream" uid="uid://bjr5w1qn6k486" path="res://assets/audio/sfx/rand_jump.tres" id="6_l61dk"]
+[ext_resource type="AudioStream" uid="uid://vkjj8aignocg" path="res://assets/audio/sfx/rand_attack.tres" id="7_ge2jy"]
+[ext_resource type="AudioStream" uid="uid://bkjugge437gr0" path="res://assets/audio/sfx/rand_land.tres" id="8_gm0n4"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_nwdyk"]
 transparency = 1
@@ -18,7 +24,6 @@ height = 1.8
 
 [node name="StandardPowerFighter" type="CharacterBody3D" unique_id=1727081255]
 script = ExtResource("1_h3aoa")
-id = &"standard"
 
 [node name="Visual" type="Node3D" parent="." unique_id=808766021]
 transform = Transform3D(-0.91, 0, 7.955473e-08, 0, 0.91, 0, -7.955473e-08, 0, -0.91, 0, 0.19528109, 0)
@@ -32,4 +37,21 @@ mesh = SubResource("SphereMesh_28b0e")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=2039029034]
 shape = SubResource("CapsuleShape3D_body")
 
-[node name="AudioStreamPlayer3D" type="AudioStreamPlayer3D" parent="." unique_id=1179444896]
+[node name="AudioBank3D" type="Node3D" parent="." unique_id=36756347]
+script = ExtResource("3_18p1h")
+metadata/_custom_type_script = "uid://cr6bpl8cwi3us"
+
+[node name="step" type="AudioStreamPlayer3D" parent="AudioBank3D" unique_id=951729550]
+stream = ExtResource("4_5u1m1")
+
+[node name="hit" type="AudioStreamPlayer3D" parent="AudioBank3D" unique_id=1802613670]
+stream = ExtResource("5_us08n")
+
+[node name="jump" type="AudioStreamPlayer3D" parent="AudioBank3D" unique_id=1773433462]
+stream = ExtResource("6_l61dk")
+
+[node name="attack" type="AudioStreamPlayer3D" parent="AudioBank3D" unique_id=114118860]
+stream = ExtResource("7_ge2jy")
+
+[node name="land" type="AudioStreamPlayer3D" parent="AudioBank3D" unique_id=634959253]
+stream = ExtResource("8_gm0n4")

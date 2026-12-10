@@ -61,10 +61,13 @@ Blender y Godot se llevan muy bien vía **glTF (.glb)**: exportas el modelo con 
 
 ## Materiales
 
-Regla simple: **a toda malla se le asigna un material base, aunque sea un placeholder**. Sin material, el mesh no tiene "slot" donde Godot le pueda poner color — y no se puede reemplazar/agregar material cómodamente.
+Regla simple: **a toda malla se le asigna un material placeholder**. Sin material, el mesh no tiene "slot" donde Godot le pueda poner color/textura — y no se puede reemplazar/agregar material cómodamente.
 
-- En Blender: asígnale un material al modelo (un gris cualquiera sirve) y se exporta con ese slot.
-- En Godot: se reemplaza con `material_override` (lo que ya hace `_set_material` en `person.gd`) o con `surface_set_material(i, material)` si se quiere por superficie.
+- En Blender: asígnale un material placeholder al modelo (un gris cualquiera sirve).
+- **Muy recomendado no meter texturas ni materiales finales dentro del `.glb`.** Se puede, pero no es lo recomendado: infla el archivo y hace más rígido el flujo. Mejor placeholder en el GLB.
+- **Texturas:** recomendadas como archivos externos en `assets/models/<id>/`. El `.person.cfg` podrá declarar `textures_dir` en `[identity]` más adelante (pendiente; hoy no se usa).
+- **Materiales:** si se necesitan `.tres`/materiales propios por personaje, se podrá declarar `materials_dir` en `[identity]` más adelante (pendiente; hoy no se usa).
+- En Godot: al final el material se podrá asignar con `material_override` (lo que ya hace `set_material()` en `person.gd`) o con `surface_set_material(i, material)` si se quiere por superficie.
 
 ## Qué se hace por script y qué no
 

@@ -162,6 +162,7 @@
 
 #### `2026-12`
 
+- Assets de personaje **DOCUMENTADO**: se mantiene un `.glb` único (malla + esqueleto + animaciones + `AnimationPlayer`); se recomienda no embeber texturas/materiales finales y usar material placeholder. Texturas externas en `assets/models/<id>/`; `[identity]` podrá llevar `textures_dir` y `materials_dir` opcionales (pendientes de implementación) (`2026-12-06`).
 - `NpcController` giro en orilla **LISTO (código)**: usa `_person.last_collider` y, si es `Platform`, su AABB para voltear antes de caer; solo aplica en piso y con umbral fijo de `1.0`. El recovery apunta a `_get_platfrom_recovery_target()`, que hace clamp dentro del AABB con margen `0.35`. Falta tunear el margen por tipo de personaje y queda como known issue el doble `if` que puede voltear dos veces en plataformas angostas (`2026-12-04`).
 - Detección AABB **LISTO (parcial)**: ya se usa para recovery y giro del `NpcController`; falta generalizarla a otros nodos y quitar el tipado directo a `Platform` del camino principal (`2026-12-04`).
 - `GravityBody3D` / `Person` `last_collider` **LISTO**: `last_collider` expone la última colisión de `move_and_slide()` cuando hay piso/techo/pared; `Person._build_frame()` lo refresca cada frame y `NpcController` lo consume para el giro (`2026-12-04`).
@@ -169,7 +170,7 @@
 
 #### `2026-11`
 
-- `PersonType.FIGHTER` **FALTA**: el configurer sabe construirlo y el debug ya lo usa, pero la selección sigue emitiendo `POWER_FIGHTER`; falta un productor real de `FIGHTER` en la selección (`2026-11-30`).
+- `PersonType.FIGHTER` **LISTO**: el configurer sabe construirlo y el debug ya lo usa.
 - `PersonConfigurer` **KNOWN ISSUE**: `set_script()` para `PERSON`/`FIGHTER` desde el prefab de `PowerFighter` recrea el `script_instance` y puede reiniciar los `@export` de SFX; verificar audio y exportados después del cambio de capa (`2026-11-28`).
 - `Person` / `Fighter` **KNOWN ISSUE**: conviven pares de first frame (`_first_frame_on_floor` vs `_first_frame_on_foot`, y `_first_attack_frame` vs `_first_frame_of_spawned_hitbox`); decidir si se consolidan o se documentan como contrato (`2026-11-28`).
 - `Person._process_stun()` **KNOWN ISSUE**: confirmar que el flujo sin el `return` inmediato tras `_apply_heavy_hitstun()` siga siendo el deseado al mover hooks (`2026-11-28`).
@@ -179,8 +180,6 @@
 - `GameManager` **FALTA**: `MatchHUD`, puente entre las reglas y el `FightHud` para sacar el contrato de señales del manager.
 
 - SFX de movimiento **EN PROGRESO**: bandera `_first_jump_frame` (en `_move` y en la subida de orilla) ya dispara el sonido de salto sin inferirlo de `last_force <= 0`; `_process_sound()` asigna `stream_*` y hace `play()`, pero sigue con `print` de placeholder. Falta decidir players fijos vs `AudioStreamLayerPlayer3D`. Ya hay 18 `.wav` y 5 randomizers; `whip_01/02/03.wav` son placeholders sin uso.
-
-- Known issues de SFX de ataque: en Tux siguen mudos `power_attack` y `air_power_attack`; el hit suena al spawnear hitbox y el escudo suena hit aunque bloquee (`2026-11-25`).
 
 - Audio centralizado y carga de ataques **IDEA / NO IMPLEMENTADO**: ver [docs/ideas/audio-y-combate.md](ideas/audio-y-combate.md) (`2026-11-25`).
 

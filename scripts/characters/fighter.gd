@@ -1,11 +1,13 @@
 class_name Fighter
 extends Person
 
-# Constantes Shield en `GameBalance`
+'''
+Peleador, puede dar golpes, hacer agarres, y protegerse.
 
-# Publicas export
-@export_group("SFX")
-@export var stream_attack: AudioStreamRandomizer = preload("res://assets/audio/sfx/rand_attack.tres")
+- `AudioBank`, audios esperados: `attack`
+'''
+
+# Constantes Shield en `GameBalance`
 
 # Publicas sin export
 @export_group("Fight Moves")
@@ -1060,12 +1062,10 @@ func _attack_sounds(delta, frame: FrameMotionSignals) -> void:
 	if _attacking():
 		if _first_attack_frame:
 			if _current_attack.name in fight_moves_with_simple_sound:
-				_audio_stream_player.stream = stream_attack
-				_audio_stream_player.play()
+				_audio_bank.play("attack")
 		if _first_frame_of_spawned_hitbox:
 			if _current_attack.name in fight_moves_with_hitspawn_sound:
-				_audio_stream_player.stream = stream_attack
-				_audio_stream_player.play()
+				_audio_bank.play("attack")
 
 func _clean_first_frame_of_event() -> void:
 	super()

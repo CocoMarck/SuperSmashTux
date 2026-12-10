@@ -32,7 +32,7 @@ supersmashtux/
 ├── materials/        # Materiales (.tres)
 ├── environments/     # Entornos de mundo (.tres)
 ├── assets/           # Assets raw (modelos, audios, fuentes)
-│   ├── models/       # Modelos .glb (y sus texturas), una carpeta por personaje: models/<id>/ (standard, tux)
+│   ├── models/       # Una carpeta por personaje: models/<id>/ (standard, tux); .glb como está hoy + texturas externas recomendadas
 │   ├── audio/        # Audios fuente
 │   │   └── sfx/      # SFX (wavs) y sus randomizers (.tres)
 │   └── fonts/        # Fuentes

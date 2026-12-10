@@ -223,6 +223,8 @@ Ejemplo (`data/characters/tux.person.cfg`):
 id = "tux"
 model = "res://assets/models/tux/tux_fighter.glb" ; Ruta `res://assets/models/<id>/<modelo>.glb`. Remplaza malla del `prefab`
 position_offset = Vector3(0.0,-1.2,0.0)
+; textures_dir = "res://assets/models/tux/"   ; opcional, recomendado (pendiente: no se usa todavía)
+; materials_dir = "res://materials/tux/"        ; opcional (pendiente: no se usa todavía)
 
 [momentum]
 ground_acceleration = 30.0
@@ -408,7 +410,7 @@ Responsabilidades resultantes:
 - `SpawnPoint`: **dónde** aparece (posición del marcador), orientación inicial y el id del controller
   según `control_type`. `player_id` y `npc_id` viajan en `PersonData` (`person_data.gd:9-11`).
 
-### Material: estado actual
+### Material y rutas de assets (estado actual)
 
 `Person.set_material()` existe y escribe `_mesh_instance.material_override`
 (`scripts/characters/person.gd:222-230`), pero la llamada en `GameManager` sigue comentada
@@ -416,6 +418,12 @@ Responsabilidades resultantes:
 Tux) y el color por slot queda ignorado. El viejo `_set_material()` con `pass` ya no está en HEAD;
 la decisión de ver Tux con su textura se mantiene. Reactivar el `material_override` volvería a
 pintar al peleador de un color sólido y taparía la textura.
+
+Convención acordada (2026-12-06): el `.glb` se mantiene como está (malla + esqueleto + animaciones).
+**Muy recomendado** no meter texturas/materiales finales en el GLB; usar material placeholder.
+Texturas externas en `assets/models/<id>/` son lo recomendado. El `.person.cfg` podrá declarar
+`textures_dir` y `materials_dir` en `[identity]` como campos opcionales; por ahora son solo
+documentación (no hay loader ni `PersonConfig` que los lea).
 
 ### Configuración fina de movimientos
 

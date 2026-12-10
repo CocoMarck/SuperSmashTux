@@ -2,7 +2,8 @@ class_name Person
 extends GravityBody3D
 
 '''
-Person
+# Person
+
 Objeto de persona. Tiene lo necesario para tener fisicas 2D en un mundo 3D.
 - Puede correr, caminar, ir agachado, y saltar. 
 - Tiene compatibilidad con mas de un salto.
@@ -10,6 +11,9 @@ Objeto de persona. Tiene lo necesario para tener fisicas 2D en un mundo 3D.
 - Atraviesa plataformas de un solo sentido, y se puede dejar caer de ellas.
 - Recibe daño y tiene hp.
 - Tiene flancos de input de movimiento para poder hacer acciones especiales. O limitar acciones.
+
+#### Audio
+- `AudioBank`, audios esperados: `step, hit, jump, land`
 '''
 
 # Constantes de agarre de orillas y plataformas de un solo sentido en `GameBalance`.
@@ -34,14 +38,11 @@ Objeto de persona. Tiene lo necesario para tener fisicas 2D en un mundo 3D.
 @export var run_step_interval: float = 0.32
 @export var crouch_move_step_interval: float = 0.4
 
-@export_group("SFX")
-@export var stream_jump: AudioStreamRandomizer = preload("res://assets/audio/sfx/rand_jump.tres")
-@export var stream_step: AudioStreamRandomizer = preload("res://assets/audio/sfx/rand_step.tres")
-@export var stream_land: AudioStreamRandomizer = preload("res://assets/audio/sfx/rand_land.tres")
-@export var stream_hit: AudioStreamRandomizer = preload("res://assets/audio/sfx/rand_hit.tres")
-
 # Propiedades publicas no export
 var block_move :bool = false
+
+# Propiedades privadas | SFX
+@onready var _audio_bank: AudioBank3D = $AudioBank3D
 
 # Propiedades privadas | Intervals sounds effects
 var _step_time: float = 0.0
@@ -56,7 +57,6 @@ var _pivot: Node3D
 var _skeleton3d: Skeleton3D
 var _mesh_instance: MeshInstance3D
 var _animation_player: AnimationPlayer
-@onready var _audio_stream_player: AudioStreamPlayer3D = $AudioStreamPlayer3D
 
 # `_target_velocity`, pertenece a `GravityBody3D`.
 
@@ -1032,6 +1032,9 @@ func _ready() -> void:
 	# Direccion
 	_pivot.basis = Basis.looking_at(_get_initial_facing())
 
+	# Debug
+	#print(_audio_bank.names()) # Ver que audios se metetieron.
+
 
 # Funciones | dependencias del physics process
 func _build_frame(delta: float) -> FrameMotionSignals:
@@ -1196,28 +1199,27 @@ func _movement_sounds(delta: float, frame: FrameMotionSignals) -> void:
 		if _step_time <= 0.0:
 			_step_time = _get_step_interval(frame.move_states)
 			if _step_time > 0:
-				_audio_stream_player.stream = stream_step
+				_audio_bank.play("step")
 				sound_name = ("Sonido de paso. Intervalo de %s" %_step_time)
 
 	# caida en el piso
 	if _first_frame_on_floor:
-		_audio_stream_player.stream = stream_land
+		_audio_bank.play("land")
 		sound_name = "Sonido caida en piso"
 	
 	# salto
 	if _first_jump_frame:
-		_audio_stream_player.stream = stream_jump
+		_audio_bank.play("jump")
 		sound_name = "Sonido de salto"
 	
 	# primer frame de hitstun
 	if _first_frame_of_damage:
-		_audio_stream_player.stream = stream_hit
+		_audio_bank.play("hit")
 		sound_name = "Sonido de hit"
 	
 	# Reproducir
 	if not sound_name == "":
 		print(sound_name)
-		_audio_stream_player.play()
 
 func _process_sound(delta:float, frame: FrameMotionSignals) -> void:
 	'''

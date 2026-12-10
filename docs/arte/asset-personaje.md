@@ -40,7 +40,10 @@ CharacterBody3D      # script Person/Fighter
 ## Reglas
 
 - **OPCIONAL nombres fijos, pero solo dentro del modelo.** `Pivot`, `Skeleton3D`/`MeshInstance3D` y `AnimationPlayer` deben llamarse igual en todos los assets — eso es lo que exportas de Blender y no cambia. El nodo que Godot pone automáticamente al instanciar el `.glb` (el hijo directo de `Visual`, con el nombre del archivo del modelo, ej. `standard_character_a_pose`) **no** se puede renombrar ni reparentar (ni arrastrando en el editor con "Editable Children", ni por script — Godot no lo permite). Por eso `person.gd` no asume ese nombre: en `_ready()` toma `_visual.get_child(0)` (lo que sea que haya ahí) y desde ese nodo navega por ruta fija hacia `Pivot`, `Pivot/Skeleton3D/MeshInstance3D` y `AnimationPlayer`. Así cualquier modelo nuevo funciona sin tocar código, sin importar cómo se llame su archivo `.glb`.
-- **`MeshInstance3D` siempre con material.** La malla debe traer material asignado (por defecto o propio). Sin material se ve invisible/blanco de más.
+- **`MeshInstance3D` siempre con material placeholder.** La malla debe traer un slot de material (un gris cualquiera sirve). Sin material se ve invisible/blanco de más y no hay dónde asignar uno después.
+- **Muy recomendado no meter texturas ni materiales finales en el `.glb`.** Lo ideal es dejar un material placeholder en el modelo y resolver textura/material fuera del GLB. Embeberlos en el `.glb` es opcional, pero no recomendado (hincha el archivo y complica el flujo).
+- **Texturas externas recomendadas.** Guardar las texturas en `assets/models/<id>/` junto al modelo. La ruta/carpeta se podrá declarar después en `.person.cfg` (`[identity] textures_dir`), pendiente de implementación.
+- **Materiales externos (pendiente).** Si algún personaje necesita materiales propios fuera del GLB, la carpeta se podrá declarar después en `.person.cfg` (`[identity] materials_dir`); por ahora no hay código que lo consuma.
 - **`Skeleton3D` sí va en el asset, pero solo lo tocan las animaciones.** Las animaciones animan los huesos; **no se usa desde código** (ningún script accede a `Skeleton3D`).
 - **El `Pivot` vive dentro del asset** para que volteos, rotación de daño (spin) y animaciones viajen juntos con el modelo.
 - **El `.glb` se instancia, nunca se embebe.** Dentro de `Visual` va una instancia del `.glb` (arrastrado desde el panel de archivos), no una copia pegada a mano del mesh/skin/animaciones. Embeber duplica esos datos binarios como texto dentro del `.tscn` del prefab lo que afecta el tamaño del archivo y el rendimiento.
@@ -50,7 +53,7 @@ CharacterBody3D      # script Person/Fighter
 ## Cómo agregar un personaje nuevo
 
 1. **En Blender**: modelar y armar el rig con el nodo raíz llamado `Pivot`, con la malla/esqueleto colgando de ahí (ver reglas de escala y orientación en `docs/arte/nota-modelos-animaciones.md`). Animar con los nombres exactos que usa el código — ver la sección [Animaciones](#animaciones) más abajo para la lista completa por contexto (piso/aire, Person/Fighter/PowerFighter).
-2. **Exportar a `.glb`** y copiarlo a `assets/`.
+2. **Exportar a `.glb`** y copiarlo a `assets/models/<id>/` (ahí mismo van las texturas externas, si lleva).
 3. **Crear el prefab** (`.tscn` nuevo en `prefabs/`) con esta estructura:
    ```
    CharacterBody3D      # raíz, sin script propio (se asigna en runtime desde spawn_point.gd)
