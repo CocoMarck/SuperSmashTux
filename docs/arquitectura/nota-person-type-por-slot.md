@@ -114,10 +114,10 @@ nueva de configuración y en la sección de deudas de abajo.
   comentado (`main_menu.gd:45-67`), pero la selección normal no ofrece esas capas.
 - **`MatchHUD`**: sigue en backlog; hoy `GameManager._connect_hud_signals()` conecta las señales al
   `FightHud` (`game_manager.gd:246-262`). Ver [nota-fight-hud.md](nota-fight-hud.md).
-- **Riesgo `set_script` + `@export` de SFX**: `set_script` recrea el `script_instance` y puede
-  reiniciar exportados, entre ellos los SFX de `person.gd:38-41` y `fighter.gd:8`. Hoy el prefab solo
-  fija `id` (`standard_power_fighter.tscn:21`) y `_apply_person_config()` reaplica parte de los datos,
-  pero conviene validar audio y cualquier `@export` nuevo después del cambio de capa.
+- **Riesgo `set_script` + escena de audio**: `set_script` recrea el `script_instance` (sigue
+  aplicándose para `PERSON`/`FIGHTER`), pero los SFX ya no dependen de `@export`: `Person`/`Fighter`
+  usan `AudioBank3D` por nombre de nodo (`person.gd:47`, `fighter.gd:1061-1068`). El riesgo real es de
+  escena/prefab: que falte el nodo `AudioBank3D` o una llave esperada (`step/jump/land/hit/attack`).
 - **Flags `_first_frame_on_floor` vs `_first_frame_on_foot`**: no son sinónimos. `floor` se calcula en
   `_process_first_frame_of_event()` (`person.gd:1152-1155`) y se usa para el sonido de aterrizaje
   (`:1186-1188`) y el castigo de ataque saltarín en `Fighter` (`fighter.gd:417-421`). `foot` se marca y

@@ -1062,10 +1062,10 @@ func _attack_sounds(delta, frame: FrameMotionSignals) -> void:
 	if _attacking():
 		if _first_attack_frame:
 			if _current_attack.name in fight_moves_with_simple_sound:
-				_audio_bank.play("attack")
+				_audio_bank.play(&"attack")
 		if _first_frame_of_spawned_hitbox:
 			if _current_attack.name in fight_moves_with_hitspawn_sound:
-				_audio_bank.play("attack")
+				_audio_bank.play(&"attack")
 
 func _clean_first_frame_of_event() -> void:
 	super()

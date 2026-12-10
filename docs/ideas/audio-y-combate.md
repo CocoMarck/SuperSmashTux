@@ -4,12 +4,11 @@
 > No son contratos de datos ni comportamiento actual. Si algo se implementa, pasar a `LISTO` en
 > [changelog.md](../changelog.md) y ajustar los docs correspondientes.
 
-## AudioStreamLayerPlayer3D
+## Audio: banco fijo (LISTO base) y capa dinámica (IDEA)
 
-- Idea: un `Node3D` contenedor que en `new()` construye los `AudioStreamPlayer3D` que necesite.
-- API resumida: `play_sound(type: StringName, at_position?)`. El tipo elige el stream por defecto y la posición permite sonar donde ocurrió el evento.
-- Objetivo: centralizar SFX y evitar que un solo player corte sonidos al reasignar `stream`.
-- Estado: sin pool, cap, prioridades ni gritos definidos. `AudioStreamLayerPlayer3D` no existe hoy en el proyecto.
+- **`AudioBank3D` (LISTO, base)**: `scripts/helpers/audio_bank_3d.gd` es un `Node3D` que registra sus hijos `AudioStreamPlayer3D` por nombre de nodo y expone `play(name)` / `stop(name)`. Resuelve el corte por reasignar `stream` en un solo player y centraliza los SFX de personaje (`Person`/`Fighter`). Ver [audio.md](../arte/audio.md).
+- **Idea pendiente (antes `AudioStreamLayerPlayer3D`)**: un contenedor dinámico que construya players bajo demanda, con API tipo `play_sound(type: StringName, at_position?)` para one-shots posicionales/simultáneos (varias voces sin pisarse).
+- **Sigue faltando**: pool, cap, prioridades, gritos y mezcla por distancia/evento. No hay capa dinámica hoy; el banco actual es fijo (un player por llave/nombre).
 
 ## Tipo de hitbox
 

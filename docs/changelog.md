@@ -70,6 +70,10 @@
 
 ### LISTO
 
+#### Audio / SFX (`2026-12-09`, working tree)
+- AudioBank3D **LISTO** (`scripts/helpers/audio_bank_3d.gd`): nodo contenedor (`Node3D`) que registra sus hijos `AudioStreamPlayer3D` por nombre de nodo y expone `play/stop` seguros (si falta la llave, no truena). `Person`/`Fighter` reproducen SFX por llave (`step/jump/land/hit/attack`) en vez de `@export stream_*` + un solo `AudioStreamPlayer3D`; `prefabs/standard_power_fighter.tscn` define los players por nombre. Base en commit `287255b`; ajuste local: `_secure_players()` registra solo hijos `AudioStreamPlayer3D`.
+- Docs de audio **LISTO**: `docs/arte/audio.md`, `clase-person.md`, `clase-fighter.md`, `nota-person-configurer.md`, `nota-person-type-por-slot.md` e `ideas/audio-y-combate.md` actualizados al contrato de `AudioBank3D` (llaves por nombre de nodo, sin SFX exportados).
+
 #### Cierre de migración a `Person`, HUD directo y orillas (`2026-11-29/30`)
 - Rename de la base de partida `PowerFighter` → `Person` **LISTO**: `GameManager`, `LivesManager`, `SpawnPoint`, `PersonConfigurer` y `FightHud` trabajan con `Person`; `get_winner()`, `_end_match()` y `_set_persons_frozen()` ya no tipan `PowerFighter`. Las señales y los diccionarios de winner también quedaron en `Person` (`2026-11-29/30`).
 - Señales de `GameManager` reducidas **LISTO**: solo quedan `person_spawned(person, slot, is_player, max_lives)` y `match_ended(winner: Person)`; vidas, tiempo y cuenta regresiva se conectan directo desde `LivesManager`, `MatchTime` y `MatchCountdown` (`2026-11-29/30`, `4d71e15`).

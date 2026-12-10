@@ -1199,22 +1199,22 @@ func _movement_sounds(delta: float, frame: FrameMotionSignals) -> void:
 		if _step_time <= 0.0:
 			_step_time = _get_step_interval(frame.move_states)
 			if _step_time > 0:
-				_audio_bank.play("step")
+				_audio_bank.play(&"step")
 				sound_name = ("Sonido de paso. Intervalo de %s" %_step_time)
 
 	# caida en el piso
 	if _first_frame_on_floor:
-		_audio_bank.play("land")
+		_audio_bank.play(&"land")
 		sound_name = "Sonido caida en piso"
 	
 	# salto
 	if _first_jump_frame:
-		_audio_bank.play("jump")
+		_audio_bank.play(&"jump")
 		sound_name = "Sonido de salto"
 	
 	# primer frame de hitstun
 	if _first_frame_of_damage:
-		_audio_bank.play("hit")
+		_audio_bank.play(&"hit")
 		sound_name = "Sonido de hit"
 	
 	# Reproducir

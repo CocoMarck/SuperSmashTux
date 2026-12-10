@@ -155,11 +155,12 @@ Flujo real, en orden:
 > prefab; el rol pasó a un nodo hijo y [nota-power-fighter-controller.md](nota-power-fighter-controller.md)
 > documentó que "ya no hay `set_script`". En HEAD `set_script()` volvió, pero **solo para
 > capacidad/capa** (`Person`/`Fighter`), no para rol: la afirmación histórica queda matizada y,
-> si se lee en global, contradicha. Ver [nota-person-type-por-slot.md](nota-person-type-por-slot.md)
-> y la deuda de `@export` más abajo. `_build_instance()` corre antes de asignar el controller para
-> que el modelo ya esté listo; `_apply_person_config()` y `_apply_fighter_config()` corren después
-> para llamar setters del personaje. `_ready()` corre hasta el `add_child()` que hace `GameManager`,
-> con todo ya aplicado.
+> si se lee en global, contradicha. Ver [nota-person-type-por-slot.md](nota-person-type-por-slot.md).
+> Los SFX ya no dependen de `@export` (van por `AudioBank3D` + nombre de nodo); el riesgo al
+> cambiar capa es de escena: faltar `AudioBank3D` o una llave esperada. `_build_instance()` corre
+> antes de asignar el controller para que el modelo ya esté listo; `_apply_person_config()` y
+> `_apply_fighter_config()` corren después para llamar setters del personaje. `_ready()` corre
+> hasta el `add_child()` que hace `GameManager`, con todo ya aplicado.
 
 ### Config de persona desde archivo `.cfg`
 
