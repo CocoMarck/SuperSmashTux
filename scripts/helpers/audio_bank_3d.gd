@@ -33,7 +33,7 @@ func exists(name: StringName) -> bool:
 
 func _secure_players() -> void:
 	# Asegura meter los hijos en la cache
-	for node: Node3D in get_children(): 
+	for node: Node in get_children(): 
 		if node is AudioStreamPlayer3D and not exists(node.name):
 			save(node)
 

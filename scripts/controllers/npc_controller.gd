@@ -58,7 +58,6 @@ var _jump_intervals : Array[float] = [8.0, 5.5, 4.2]
 
 # Saltos interminables
 var _turbo_jump: bool = false
-var _count_jump_frames: int = 0
 
 # Getter privado | El papa de controller, debe ser objeto tipo `Person`.
 var _person: Person:
@@ -415,29 +414,19 @@ func get_input(delta: float, frame: FrameMotionSignals) -> MoveInput:
 
 	# Commit movimiento vertical
 	if _turbo_jump:
-		# Salto en el piso.
-		if frame.vertical_force_signals.on_floor or frame.move_states.hanging:#and frame.jump_signals.count == 0:
+		var reached_max_jumps: bool = (
+			frame.jump_signals.count >= frame.jump_signals.max)
+		if frame.vertical_force_signals.on_floor or frame.move_states.hanging:
+			# Salto en el piso, o agarrandose
 			_input.jump = true
-			_count_jump_frames = 0
-		# Los demas saltos
-		var reached_max_jumps :bool = frame.jump_signals.count >= frame.jump_signals.max
-		if _input.jump == false or reached_max_jumps:
-			var frames :int = _calcule_max_jump_height_frames(frame.jump_signals.fall_acceleration*delta, frame.jump_signals.impulse)
-			#var short_time_in_the_air :bool = frame.vertical_force_signals.air_count <= delta
-			#print(frames)
-			if (_count_jump_frames >= frames):
-				if reached_max_jumps:
-					_input.move_up = true
-					_input.power_attack = true
-					_count_jump_frames = 0
-				else:
-					_input.jump = true
-					_count_jump_frames = 0
-		# Contar frames de salto. Solo en el aire.
-		_count_jump_frames += 1
-	else:
-		_count_jump_frames = 0 # Reset de conteo de saltos en el aire
-	_input.move_down = _pin_down and not _try_recovery # Pioridad a recovery
+		if frame.move_states.falling:
+			# Salto en el cuando se cae
+			if reached_max_jumps:
+				_input.move_up = true
+				_input.power_attack = true
+			else:
+				_input.jump = true
+	_input.move_down = _pin_down and not (_try_recovery or _turbo_jump)
 
 	# Commit velocidad
 	if not _try_recovery:
