@@ -17,8 +17,8 @@ const FIGHT_HUD_SCENE := "res://ui/fight_hud.tscn"
 
 # Funciones | Callbacks
 func _ready() -> void:
-	_start_button.pressed.connect( _start_debug_match ) # Debug
-	#_start_button.pressed.connect(_open_scene.bind(CHARACTER_MENU_SCENE))
+	#_start_button.pressed.connect( _start_debug_match ) # Debug
+	_start_button.pressed.connect(_open_scene.bind(CHARACTER_MENU_SCENE))
 	_controls_button.pressed.connect(_open_scene.bind(CONTROLS_MENU_SCENE))
 
 # Funciones
@@ -64,6 +64,6 @@ func _start_debug_match() -> void:
 	data_p3.config_id = "tux"
 	data_p3.control = GlobalUtils.ControlType.NPC
 	data_p3.npc_id = GlobalUtils.NPCId.NPC_1
-	level.person_slots.set_slot(0, data_p3)
+	#level.person_slots.set_slot(0, data_p3)
 
 	get_tree().change_scene_to_node(level)

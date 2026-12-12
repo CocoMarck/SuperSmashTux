@@ -139,6 +139,8 @@ static func load_person_config(path: String) -> PersonConfig:
 	config.position_offset = Vector3( cfg.get_value("identity", "position_offset") )
 	
 	# Momentum
+	config.fall_acceleration = int(
+		cfg.get_value("momentum", "fall_acceleration"))
 	config.ground_acceleration = float(
 		cfg.get_value("momentum", "ground_acceleration"))
 	config.ground_friction = float(cfg.get_value("momentum", "ground_friction"))

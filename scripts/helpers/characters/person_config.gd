@@ -8,6 +8,7 @@ var model: String
 var position_offset: Vector3
 
 # Momentum
+var fall_acceleration: int
 var ground_acceleration: float
 var ground_friction: float
 var air_acceleration: float

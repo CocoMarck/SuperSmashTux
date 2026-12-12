@@ -97,6 +97,7 @@ static func _apply_person_config(
 	person.id = person_config.id
 	
 	# Person config
+	person.fall_acceleration = person_config.fall_acceleration
 	person.set_duration_of_anims(person_config.air_jump_duration)
 	person.set_momentum(
 		person_config.ground_acceleration, person_config.ground_friction, 
