@@ -1032,7 +1032,7 @@ func _not_normal_move_anim(delta: float, frame: FrameMotionSignals) -> bool:
 	elif _knocked_out():
 		_animation_player.play("knocked_out")
 	elif grabbed:
-		_animation_player.play("hurt")
+		_animation_player.play("grabbed")
 	elif _hard_landing_active():
 		_animation_player.play("crouch")
 	elif _holding_onto_the_ledge():
